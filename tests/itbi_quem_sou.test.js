@@ -1,0 +1,23 @@
+// v2.8 — ação quem_sou (usada pelo serviço ITBI) + checagem rápida do resto do Code.gs.  Rodar: node tests/itbi_quem_sou.test.js
+const { createEnv, seed } = require('./mock');
+let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FALHOU:', m); } else console.log('ok  :', m); };
+const env = createEnv(); seed(env);
+env.run('criarAdmin')('admin', 'senha123');
+const A = env.as(env.login('admin', 'senha123').token);
+ok(env.get({ action: 'ping' }).version === '2.8.0', 'versão 2.8.0');
+ok(env.post({ action: 'quem_sou', token: 'lixo' }).code === 'auth', 'quem_sou sem login válido: recusado');
+const q = A({ action: 'quem_sou' });
+ok(q.ok && q.usuario.usuario === 'admin' && q.usuario.perfil === 'admin' && !('hash' in q.usuario) && !('sal' in q.usuario), 'quem_sou devolve usuário e perfil, sem hash/sal');
+ok(A({ action: 'listar' }).linhas.length === 255, 'listar continua igual');
+ok(A({ action: 'adicionar', dados: { ficha: '50001', tipo: 'X', protocolo: '000123' } }).ok, 'adicionar continua igual');
+ok(A({ action: 'editar', ficha: '50001', alteracoes: { video: 'CONCLUÍDO' }, base: { video: '' } }).ok, 'editar continua igual');
+ok(A({ action: 'log_listar', ficha: '50001' }).itens.length === 2, 'LOG continua igual');
+A({ action: 'usuario_criar', usuario: 'leo', nome: 'Leo', perfil: 'leitor', senha: 'abc123' });
+const L = env.login('leo', 'abc123');
+ok(env.as(L.token)({ action: 'quem_sou' }).code === 'must_change', 'senha provisória: quem_sou também exige trocar a senha');
+const t = env.as(L.token)({ action: 'trocar_senha', atual: 'abc123', nova: 'nova456' });
+ok(env.as(t.token)({ action: 'quem_sou' }).usuario.perfil === 'leitor', 'leitor: perfil correto para o serviço ITBI');
+A({ action: 'usuario_atualizar', usuario: 'leo', ativo: false });
+ok(env.as(t.token)({ action: 'quem_sou' }).code === 'auth', 'usuário desativado: quem_sou recusa na hora');
+ok(env.run('tarefasDoDia_')().pedir.length > 0 && env.run('alertaPrazos')() > 0, 'rotinas diárias continuam funcionando');
+console.log(fails ? `\n${fails} FALHA(S)` : '\nTodos os testes passaram'); process.exit(fails ? 1 : 0);

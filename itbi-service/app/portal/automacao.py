@@ -1,0 +1,388 @@
+"""Preenchimento da Declaração de Transação Imobiliária no Portal do Contribuinte (Equiplano — Toledo/PR).
+
+Princípios:
+  - Nunca "chuta" um campo: se não achar o elemento, PARA com mensagem clara (layout mudou?).
+  - Confere cada campo depois de preencher (lê de volta o que ficou na tela).
+  - Print de cada etapa (evidência), guardado criptografado.
+  - CAPTCHA / certificado / código: PARA e pede uma pessoa (nunca contorna).
+  - "Confirmar Declaração" só é clicado com enviar=True (modo real). No modo teste, para antes.
+"""
+import json
+import logging
+import re
+import time
+from pathlib import Path
+
+from ..config import cfg
+from ..extracao.util import dinheiro_br, nomes_iguais, norm, so_digitos
+
+log = logging.getLogger("itbi.portal")
+ARQ_SELETORES = Path(__file__).with_name("seletores.json")
+
+
+class ErroPortal(Exception):
+    """Falha que pode ser tentada de novo (portal fora do ar, timeout...)."""
+    recuperavel = True
+
+
+class ElementoNaoEncontrado(ErroPortal):
+    recuperavel = False
+
+
+class DivergenciaPortal(ErroPortal):
+    recuperavel = False
+
+
+class IntervencaoNecessaria(ErroPortal):
+    recuperavel = False
+
+
+def carregar_seletores():
+    caminho = Path(cfg.PORTAL_SELETORES) if cfg.PORTAL_SELETORES else ARQ_SELETORES
+    return json.loads(caminho.read_text(encoding="utf-8"))
+
+
+def _url(rota):
+    base = cfg.PORTAL_URL
+    if "#" in base:
+        return base.split("#")[0] + "#/" + rota
+    return base.rstrip("/") + "/#/" + rota
+
+
+class ExecutorPortal:
+    def __init__(self, page, seletores=None, evidencia=None, etapa=None, aviso=None):
+        self.page = page
+        self.S = seletores or carregar_seletores()
+        self._evidencia = evidencia or (lambda nome, png: None)
+        self._etapa = etapa or (lambda nome: None)
+        self._aviso = aviso or (lambda msg: log.info(msg))
+        self.t = cfg.PORTAL_TIMEOUT_MS
+        self.n_print = 0
+        self.relatorio = []
+
+    # ───────── utilidades ─────────
+    def etapa(self, nome, msg):
+        self._etapa(nome)
+        self.relatorio.append({"etapa": nome, "mensagem": msg, "quando": time.strftime("%H:%M:%S")})
+        self._aviso(msg)
+
+    def foto(self, nome):
+        self.n_print += 1
+        try:
+            png = self.page.screenshot(full_page=True)
+            self._evidencia(f"{self.n_print:02d}_{nome}.png", png)
+        except Exception as e:
+            log.warning("print falhou: %s", e)
+
+    def _loc(self, escopo, t):
+        if "label" in t:
+            return escopo.get_by_label(t["label"], exact=t.get("exact", False))
+        if "role" in t:
+            kw = {"name": t["name"], "exact": t.get("exact", False)} if "name" in t else {}
+            return escopo.get_by_role(t["role"], **kw)
+        if "placeholder" in t:
+            return escopo.get_by_placeholder(t["placeholder"], exact=t.get("exact", False))
+        if "text" in t:
+            return escopo.get_by_text(t["text"], exact=t.get("exact", False))
+        return escopo.locator(t["css"])
+
+    def achar(self, chave, escopo=None, espera_ms=None, obrigatorio=True):
+        escopo = escopo or self.page
+        item = self.S.get(chave) or {}
+        limite = time.time() + (espera_ms if espera_ms is not None else self.t) / 1000
+        while True:
+            for t in item.get("tentativas", []):
+                try:
+                    loc = self._loc(escopo, t)
+                    n = loc.count()
+                    for i in range(min(n, 5)):
+                        el = loc.nth(i)
+                        if el.is_visible() or (t.get("css", "").startswith("input[type=file]")):
+                            return el
+                except Exception:
+                    continue
+            if time.time() > limite:
+                break
+            self.page.wait_for_timeout(250)
+        if not obrigatorio:
+            return None
+        self.foto("nao_encontrado_" + chave.replace(".", "_"))
+        raise ElementoNaoEncontrado(
+            f"Não encontrei '{chave}' no portal ({item.get('status', '?')}). O layout pode ter mudado: rode o mapeador e ajuste seletores.json.")
+
+    def texto_tela(self):
+        try:
+            return self.page.inner_text("body", timeout=5000)
+        except Exception:
+            return ""
+
+    def checar_desafio(self):
+        d = self.S.get("desafio_humano", {})
+        for css in d.get("css", []):
+            try:
+                if self.page.locator(css).first.is_visible():
+                    raise IntervencaoNecessaria("O portal pediu verificação humana (CAPTCHA/certificado). Faça o acesso manualmente e depois mande executar de novo.")
+            except IntervencaoNecessaria:
+                raise
+            except Exception:
+                pass
+        tela = norm(self.texto_tela())
+        for txt in d.get("textos", []):
+            if norm(txt) in tela:
+                raise IntervencaoNecessaria(f"O portal pediu intervenção humana ('{txt}'). Faça manualmente e execute de novo.")
+
+    def preencher(self, chave, valor, escopo=None, conferir="digitos"):
+        el = self.achar(chave, escopo)
+        el.click()
+        el.fill("")
+        el.fill(str(valor))
+        el.dispatch_event("change")
+        lido = el.input_value()
+        if not self._igual(lido, valor, conferir):
+            # campo com máscara: digita devagar só os números
+            el.fill("")
+            el.press_sequentially(so_digitos(valor) if conferir == "digitos" else str(valor), delay=40)
+            el.dispatch_event("change")
+            lido = el.input_value()
+        if not self._igual(lido, valor, conferir):
+            self.foto("conferencia_" + chave.replace(".", "_"))
+            raise DivergenciaPortal(f"O campo '{chave}' ficou com '{lido}' em vez de '{valor}'.")
+        return lido
+
+    @staticmethod
+    def _igual(lido, esperado, modo):
+        if modo == "digitos":
+            return so_digitos(lido).lstrip("0") == so_digitos(esperado).lstrip("0")
+        if modo == "texto":
+            return norm(lido) == norm(esperado)
+        return True
+
+    def escolher(self, chave, opcao, escopo=None):
+        el = self.achar(chave, escopo)
+        opcoes = [o.strip() for o in el.locator("option").all_inner_texts()]
+        alvo = next((o for o in opcoes if norm(o) == norm(opcao)), None)
+        if alvo is None:
+            self.foto("opcao_" + chave.replace(".", "_"))
+            raise DivergenciaPortal(f"A opção '{opcao}' não existe em '{chave}'. Opções do portal: {', '.join(o for o in opcoes if o) or '(vazio)'}.")
+        el.select_option(label=alvo)
+        return opcoes
+
+    def marcar(self, chave, valor: bool, escopo=None, obrigatorio=True):
+        el = self.achar(chave, escopo, espera_ms=2000 if not obrigatorio else None, obrigatorio=obrigatorio)
+        if el is None:
+            return False
+        if el.is_checked() != bool(valor):
+            el.check() if valor else el.uncheck()
+        return True
+
+    # ───────── etapas ─────────
+    def login(self, usuario, senha):
+        if not usuario or not senha:
+            raise IntervencaoNecessaria("Credenciais do portal não configuradas (PORTAL_USUARIO / PORTAL_SENHA no servidor).")
+        self.etapa("login", "Abrindo o portal e entrando")
+        self.page.goto(_url(self.S["rotas"]["login"]), wait_until="domcontentloaded", timeout=self.t)
+        self.checar_desafio()
+        self.preencher("login.usuario", usuario, conferir="nenhum")
+        el = self.achar("login.senha")
+        el.fill(senha)
+        antes = norm(self.texto_tela())      # o portal às vezes já mostra um aviso de erro antes do login
+        self.achar("login.entrar").click()
+        inicio = time.time()
+        limite = inicio + self.t / 1000
+        while time.time() < limite:
+            self.page.wait_for_timeout(400)
+            if self.S["rotas"]["login"] not in self.page.url:
+                break
+            self.checar_desafio()
+            tela = norm(self.texto_tela())
+            novos = [t for t in self.S["login.erro"]["textos"] if norm(t) in tela and (norm(t) not in antes or time.time() - inicio > 8)]
+            if novos and time.time() - inicio > 2:
+                self.foto("login_erro")
+                raise IntervencaoNecessaria("O portal recusou o login (senha errada, bloqueio ou erro da Equiplano). Confira o acesso manualmente.")
+        else:
+            self.foto("login_sem_resposta")
+            raise ErroPortal("O login não terminou dentro do tempo.")
+        self.foto("logado")
+
+    def abrir_declaracao(self):
+        self.etapa("abrir", "Abrindo ITBI Online › Declaração")
+        destino = _url(self.S["rotas"]["declaracao"])
+        mesma = self.page.url.split("#")[-1].strip("/") == destino.split("#")[-1].strip("/")
+        self.page.goto(destino, wait_until="domcontentloaded", timeout=self.t)
+        if mesma:   # 2ª declaração (permuta): mesmo endereço não recarrega a tela sozinho
+            self.page.reload(wait_until="domcontentloaded", timeout=self.t)
+        self.checar_desafio()
+        if self.S["rotas"]["login"] in self.page.url:
+            raise ErroPortal("O portal voltou para a tela de login (sessão expirou).")
+        self.achar("imovel.cadastro")
+
+    def pesquisar_imovel(self, imovel, vendedores_esperados):
+        self.etapa("imovel", f"Pesquisando o imóvel pela inscrição {imovel['inscricao']}")
+        self.escolher("imovel.cadastro", imovel.get("cadastro") or "Imóvel urbano")
+        self.escolher("imovel.tipo_pesquisa", imovel.get("tipo_pesquisa") or "Nº Inscrição")
+        self.preencher("imovel.inscricao", imovel["inscricao"])
+        self.achar("imovel.pesquisar").click()
+        limite = time.time() + self.t / 1000
+        rot = self.S["imovel.painel"]["rotulos"]
+        while time.time() < limite:
+            self.page.wait_for_timeout(400)
+            tela = self.texto_tela()
+            if rot["inscricao"] in tela:
+                break
+            if any(norm(t) in norm(tela) for t in self.S["imovel.nao_encontrado"]["textos"]):
+                self.foto("imovel_nao_encontrado")
+                raise DivergenciaPortal(f"O portal não encontrou a inscrição {imovel['inscricao']}.")
+        else:
+            self.foto("imovel_sem_resposta")
+            raise ErroPortal("A pesquisa do imóvel não respondeu.")
+        tela = self.texto_tela()
+        insc = re.search(re.escape(rot["inscricao"]) + r"\s*([\w./-]+)", tela)
+        props_txt = re.search(re.escape(rot["proprietarios"]) + r"\s*(.*?)\s*(?:" + re.escape(rot["endereco"]) + r"|$)", tela, re.S)
+        proprietarios = [l.strip() for l in (props_txt.group(1) if props_txt else "").splitlines() if l.strip()]
+        self.foto("imovel_encontrado")
+        if not insc or so_digitos(insc.group(1)).lstrip("0") != so_digitos(imovel["inscricao"]).lstrip("0"):
+            raise DivergenciaPortal(f"O portal mostrou outra inscrição ({insc.group(1) if insc else '?'}) para a pesquisa {imovel['inscricao']}.")
+        faltando = [v for v in vendedores_esperados if v and not any(nomes_iguais(v, p) or norm(v) in norm(p) for p in proprietarios)]
+        if faltando:
+            raise DivergenciaPortal("Os proprietários no cadastro da prefeitura não batem com os vendedores: "
+                                    f"faltam {', '.join(faltando)}. No portal: {', '.join(proprietarios) or '(nenhum)'}.")
+        return {"inscricao": insc.group(1), "proprietarios": proprietarios}
+
+    def adicionar_comprador(self, c, venda_parcial):
+        doc = so_digitos(c["documento"])
+        self.etapa("comprador", f"Adicionando comprador {c['nome']} ({c['percentual']}%)")
+        self.achar("comprador.adicionar").click()
+        modal = self.achar("comprador.modal")
+        self.preencher("comprador.documento", doc, modal)
+        b = self.achar("comprador.buscar", modal, espera_ms=2000, obrigatorio=False)
+        if b:
+            b.click()
+            self.page.wait_for_timeout(800)
+        nome_el = self.achar("comprador.nome", modal, espera_ms=3000, obrigatorio=False)
+        if nome_el:
+            atual = nome_el.input_value().strip()
+            if atual and not (nomes_iguais(atual, c["nome"]) or norm(c["nome"]) in norm(atual) or norm(atual) in norm(c["nome"])):
+                self.foto("comprador_nome_diferente")
+                raise DivergenciaPortal(f"Para o documento informado, o portal trouxe o nome '{atual}', mas a escritura diz '{c['nome']}'.")
+            if not atual:
+                nome_el.fill(c["nome"])
+        self.preencher("comprador.percentual", str(c["percentual"]).replace(".", ","), modal, conferir="nenhum")
+        self.marcar("comprador.principal", bool(c.get("principal")), modal, obrigatorio=bool(c.get("principal")))
+        if venda_parcial:
+            if not self.marcar("comprador.venda_parcial", True, modal, obrigatorio=False):
+                self._aviso("Campo 'venda parcial' não encontrado no modal — conferir.")
+        self.foto("comprador_preenchido_" + doc[-4:])
+        self.achar("comprador.salvar", modal).click()
+        try:
+            modal.wait_for(state="hidden", timeout=self.t)
+        except Exception:
+            self.foto("comprador_modal_nao_fechou")
+            raise DivergenciaPortal(f"O portal não aceitou o comprador {c['nome']} (o formulário não fechou).")
+        # confere a linha na tabela
+        tabela = self.achar("comprador.tabela")
+        linhas = [norm(t) for t in tabela.locator("tr").all_inner_texts()]
+        if not any(doc in so_digitos(l) or doc.lstrip("0") in so_digitos(l) for l in linhas):
+            raise DivergenciaPortal(f"O comprador {c['nome']} não apareceu na tabela de compradores.")
+
+    def preencher_transacao(self, tr):
+        self.etapa("transacao", "Preenchendo os dados da transação")
+        self.escolher("transacao.aliquota", tr["aliquota"])
+        self.preencher("transacao.data", tr["data"])
+        if tr.get("tipo_instrumento"):
+            self.preencher("transacao.tipo_instrumento", tr["tipo_instrumento"], conferir="texto")
+        self.preencher("transacao.valor", dinheiro_br(tr["valor"]))
+        if tr.get("observacoes"):
+            self.preencher("transacao.observacoes", tr["observacoes"], conferir="texto")
+        self.foto("transacao")
+
+    def anexar(self, caminho, descricao):
+        self.etapa("anexo", f"Anexando {descricao}")
+        antes = self.texto_tela().count(".pdf")
+        self.achar("anexo.adicionar").click()
+        modal = self.achar("anexo.modal")
+        self.achar("anexo.arquivo", modal).set_input_files(str(caminho))
+        limite = time.time() + max(self.t, 60000) / 1000
+        ok_txt = [norm(t) for t in self.S["anexo.upload_ok"]["textos"]]
+        while time.time() < limite:
+            self.page.wait_for_timeout(500)
+            if any(t in norm(modal.inner_text()) for t in ok_txt):
+                break
+        else:
+            self.foto("upload_sem_confirmacao")
+            raise ErroPortal(f"O upload de {descricao} não confirmou.")
+        self.preencher("anexo.descricao", descricao[:60], modal, conferir="texto")
+        self.achar("anexo.selecionar", modal).click()
+        try:
+            modal.wait_for(state="hidden", timeout=self.t)
+        except Exception:
+            raise ErroPortal(f"A janela de anexo não fechou ({descricao}).")
+        self.page.wait_for_timeout(500)
+        if self.texto_tela().count(".pdf") <= antes and Path(caminho).name[:8].lower() not in self.texto_tela().lower():
+            self._aviso(f"Não consegui confirmar visualmente o anexo {descricao} na lista — conferir no print.")
+
+    def conferir_tela(self, decl):
+        """Lê de volta os campos principais antes de confirmar."""
+        tr = decl["transacao"]
+        for chave, esperado, modo in (("transacao.data", tr["data"], "digitos"), ("transacao.valor", dinheiro_br(tr["valor"]), "digitos")):
+            lido = self.achar(chave).input_value()
+            if not self._igual(lido, esperado, modo):
+                raise DivergenciaPortal(f"Conferência final: '{chave}' está '{lido}', esperado '{esperado}'.")
+        self.foto("pronto_para_confirmar")
+
+    def confirmar(self):
+        self.etapa("confirmando", "Clicando em Confirmar Declaração (envio definitivo)")
+        sucesso = [norm(t) for t in self.S["confirmacao.sucesso"]["textos"]]
+        antes = norm(self.texto_tela())
+        self.achar("confirmar").click()
+        limite = time.time() + max(self.t, 60000) / 1000
+        tela, achou = "", None
+        while time.time() < limite:
+            self.page.wait_for_timeout(700)
+            tela = self.texto_tela()
+            achou = next((t for t in sucesso if norm(tela).count(t) > antes.count(t)), None)   # só texto NOVO conta
+            if achou:
+                break
+        else:
+            self.foto("confirmacao_sem_resposta")
+            raise ErroPortal("Sem resposta clara depois de confirmar.")   # o worker trata como VERIFICAR_MANUALMENTE
+        self.foto("confirmado")
+        plana = re.sub(r"\s+", " ", tela)
+        i = norm(plana).find(achou)
+        trecho = plana[max(0, i - 150): i + 200]
+        m = re.search(self.S["confirmacao.numero_regex"], trecho, re.I)
+        self.etapa("confirmado", "Declaração confirmada no portal")
+        return {"protocolo": m.group(1) if m else "", "mensagem": trecho}
+
+    # ───────── roteiro completo de UMA declaração ─────────
+    def executar(self, decl, anexos, vendedores_esperados, enviar=False, ja_logado=False):
+        if not ja_logado:
+            self.login(cfg.PORTAL_USUARIO, cfg.PORTAL_SENHA)
+        self.abrir_declaracao()
+        portal_imovel = self.pesquisar_imovel(decl["imovel"], vendedores_esperados)
+        parcial = float(str(decl.get("fracao_transmitida") or 100)) < 100
+        for c in decl["compradores"]:
+            self.adicionar_comprador(c, parcial)
+        self.preencher_transacao(decl["transacao"])
+        for caminho, descricao in anexos:
+            self.anexar(caminho, descricao)
+        self.conferir_tela(decl)
+        res = {"imovel_portal": portal_imovel, "enviado": False}
+        if enviar:
+            res.update(self.confirmar())
+            res["enviado"] = True
+        else:
+            self.etapa("teste_concluido", "MODO TESTE: tudo preenchido e conferido; 'Confirmar Declaração' NÃO foi clicado.")
+        res["relatorio"] = self.relatorio
+        return res
+
+
+def roteiro_simulado(decl, anexos, enviar):
+    """MODO_PORTAL=simulacao: não abre navegador; mostra o que seria feito (útil sem credenciais)."""
+    passos = ["Entrar no portal com o login do cartório", "Abrir ITBI Online › Declaração",
+              f"Cadastro do imóvel = {decl['imovel'].get('cadastro')}; Tipo de pesquisa = Nº Inscrição; Inscrição = {decl['imovel']['inscricao']}; Pesquisar"]
+    passos += [f"Adicionar comprador {c['nome']} ({c['documento']}) — {c['percentual']}%{' — principal' if c.get('principal') else ''}" for c in decl["compradores"]]
+    tr = decl["transacao"]
+    passos.append(f"Alíquota = {tr['aliquota']}; Data = {tr['data']}; Tipo de instrumento = {tr.get('tipo_instrumento') or '(vazio)'}; Valor = {dinheiro_br(tr['valor'])}")
+    passos += [f"Anexar: {d}" for _, d in anexos]
+    passos.append("Clicar em Confirmar Declaração" if enviar else "PARAR antes de 'Confirmar Declaração' (teste)")
+    return {"simulacao": True, "enviado": False, "relatorio": [{"etapa": "simulacao", "mensagem": p} for p in passos]}

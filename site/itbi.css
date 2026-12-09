@@ -1,0 +1,33 @@
+/* ITBI automático (v2.8) — usa as mesmas cores e componentes do style.css */
+.overlay.itbi{z-index:150}
+.itbi .modal{max-width:980px}
+.itbi-corpo{display:flex;flex-direction:column;gap:12px;padding-bottom:24px}
+.itbi-barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.itbi-barra input[type=search]{min-height:40px;padding:0 12px;border:1px solid #b8b09a;border-radius:var(--raio);background:#fff;max-width:220px}
+.itbi-tab tr.clicavel{cursor:pointer}.itbi-tab tr.clicavel:hover td{background:#eef3f6}
+.itbi-tab td.mono,.itbi .mono{font-family:var(--mono);font-size:.82rem}
+.itbi-acoes{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-top:6px}
+.itbi-andamento{display:flex;gap:10px;align-items:center;padding:12px 14px;background:#fff4d6;border:1px solid #e0c36a;border-radius:var(--raio);font-weight:600}
+.spin-i.escuro{border-color:rgba(0,60,92,.25);border-top-color:var(--tinta)}
+.itbi-conf{background:#fff;border:1px solid var(--linha);border-radius:var(--raio);padding:4px 16px 14px}
+.itbi-tit{margin:12px 0 4px;font:600 1.2rem var(--serif);color:var(--tinta)}
+.itbi-sub{margin:14px 0 6px;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--texto-2)}
+.itbi .campo input,.itbi .campo select{text-transform:none}
+.itbi .grade{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.itbi .campo{min-width:0}
+@media (max-width:760px){.itbi .grade{grid-template-columns:minmax(0,1fr)}}
+.itbi .campo input.pct{max-width:90px}
+.itbi table.usr input{min-height:34px;padding:2px 8px;border:1px solid #b8b09a;border-radius:var(--raio);width:100%;background:#fff}
+.itbi table.usr input.pct{width:80px}
+.itbi-ev{display:block;font-size:.72rem;color:var(--texto-2);margin-top:2px}
+.itbi-ev.baixa{background:#fbeeb4;color:#664600;padding:2px 6px;border-radius:3px}
+.itbi-trecho{display:block;font-style:italic;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.itbi-val{margin:6px 0;padding-left:18px;font-size:.86rem}
+.itbi-val li{margin:3px 0}.itbi-val li.v-erro{color:var(--erro)}.itbi-val li.v-aviso{color:#664600}
+.itbi .lab-chave{align-items:flex-start;font-size:.88rem}
+.itbi-prints{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.itbi-prints a{display:flex;flex-direction:column;gap:4px;text-decoration:none;color:var(--texto-2);font-size:.74rem}
+.itbi-prints img{width:100%;height:110px;object-fit:cover;object-position:top;border:1px solid var(--linha);border-radius:3px;background:#fff}
+#btnItbi{border-color:var(--tinta)}
+@media (max-width:760px){.itbi table.usr{font-size:.78rem}.itbi-barra input[type=search]{max-width:none;flex:1}#btnItbi{flex:1 1 100%}}
+.modal-h .sub .btn{font-family:var(--sans)}

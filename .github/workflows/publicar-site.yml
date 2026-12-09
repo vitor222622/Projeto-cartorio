@@ -1,0 +1,35 @@
+# Publica a pasta site/ no GitHub Pages (gratuito, sem domínio próprio, sem etapa de compilação).
+# Antes (uma vez): Settings > Pages > Source: "GitHub Actions".
+# Como usar: aba "Actions" > "Publicar site" > "Run workflow" (leva ~1 min).
+# O endereço final será  https://SEU-USUARIO.github.io/NOME-DO-REPOSITORIO/
+name: Publicar site
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths: ['site/**']
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.dep.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: dep
+        uses: actions/deploy-pages@v4

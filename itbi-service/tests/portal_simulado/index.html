@@ -1,0 +1,104 @@
+<!doctype html>
+<!-- SIMULADOR do Portal do Contribuinte (só para testes automáticos).
+     Reproduz os RÓTULOS vistos nas capturas do guia. NÃO é o portal real e não fala com a prefeitura.
+     Parâmetros na URL (antes do #): ?captcha=1  ?login_erro=1  ?sem_percentual=1  ?falha_confirmar=1  ?lento=1 -->
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Portal do Contribuinte (SIMULADOR)</title>
+<style>body{font-family:Arial;margin:0}nav{background:#222;color:#fff;padding:10px}.c{max-width:1100px;margin:20px auto}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center}.modal>div{background:#fff;padding:20px;min-width:420px}
+label{display:block;margin-top:8px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px}.hide{display:none}</style></head>
+<body><nav>Portal do Contribuinte (SIMULADOR) · Carnês e Guias · ITBI Online</nav><div class="c" id="app"></div>
+<script>
+const Q = new URLSearchParams(location.search);
+const IMOVEIS = {
+  '30191': { insc: '0030191', props: ['ANTÔNIO CARLOS PEREIRA', 'LÚCIA HELENA PEREIRA'], end: 'RUA OTÁVIO MENDES, 845 - JARDIM PANORAMA' },
+  '75363': { insc: '75363', props: ['AGROPECUÁRIA VALE VERDE LTDA'], end: 'LOTE 111 QUADRA 31 - NOVO SOBRADINHO' },
+  '15520': { insc: '15520', props: ['ANTÔNIO CARLOS PEREIRA'], end: 'AV PARIGOT DE SOUZA, 2210' },
+  '7001': { insc: '7001', props: ['FERNANDO LUIZ CASAGRANDE'], end: 'RUA BARÃO DO RIO BRANCO, 1500' },
+  '7002': { insc: '7002', props: ['BEATRIZ HELENA KRUGER'], end: 'RUA SANTOS DUMONT, 410' }
+};
+const PESSOAS = {};   // o portal "conhece" alguns CPFs (preenche o nome)
+let logado = sessionStorage.getItem('logado') === '1', compradores = [], anexos = [], imovel = null;
+const $ = s => document.querySelector(s), app = $('#app');
+function el(html) { const d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; }
+function rota() {
+  const r = location.hash.replace('#/', '');
+  if (r.startsWith('itbi-online/declaracao')) return logado ? declaracao() : (location.hash = '#/pcLogin/login');
+  return login();
+}
+function login() {
+  app.innerHTML = `<h3>Acesso ao sistema</h3><div id="toast" style="color:#fff;background:#c33;padding:6px">Ocorreu um erro inesperado ao processar a sua solicitação. Entre em contato com o suporte da Equiplano.</div>
+   <label for="u">CPF/CNPJ</label><input id="u" type="text"><label for="s">Senha</label><input id="s" type="password">
+   ${Q.get('captcha') ? '<div class="g-recaptcha" id="captcha-box">Não sou um robô</div>' : ''}
+   <button id="b">Acessar</button> <button>Acessar usando certificado digital</button><p id="err"></p>`;
+  $('#b').onclick = () => {
+    if (Q.get('login_erro') || $('#s').value !== 'senha-teste') { $('#err').textContent = 'Usuário ou senha inválidos'; return; }
+    setTimeout(() => { logado = true; sessionStorage.setItem('logado', '1'); location.hash = '#/home'; app.innerHTML = '<h3>Bem-vindo</h3>'; }, Q.get('lento') ? 1500 : 200);
+  };
+}
+function declaracao() {
+  compradores = []; anexos = []; imovel = null;
+  app.innerHTML = `<h2>Declaração de Transação Imobiliária</h2><div id="pesq"><h4>Dados do imóvel</h4>
+   <label for="cad">Cadastro do imóvel</label><select id="cad"><option></option><option>Imóvel urbano</option><option>Imóvel rural</option></select>
+   <label for="tp">Tipo de pesquisa</label><select id="tp"><option>Nº Inscrição</option><option>Endereço</option></select>
+   <label for="ins">Nº Inscrição</label><input id="ins" type="text"> <button>Limpar</button> <button id="pq">Pesquisar</button><p id="msg"></p></div><div id="form"></div>`;
+  $('#pq').onclick = () => setTimeout(() => {
+    const k = $('#ins').value.replace(/\D/g, '').replace(/^0+/, ''); const im = IMOVEIS[k];
+    if (!im) { $('#msg').textContent = 'Imóvel não encontrado.'; return; }
+    imovel = im; formulario();
+  }, 300);
+}
+function formulario() {
+  $('#pesq').innerHTML = `<h4>Dados do imóvel</h4><p>Tipo de cadastro:<br>Imóvel urbano</p><p>Inscrição municipal:<br>${imovel.insc}</p>
+    <p>Proprietário:<br>${imovel.props.join('<br>')}</p><p>Endereço do imóvel:<br>${imovel.end}</p><button>Voltar</button>`;
+  $('#form').innerHTML = `<h4>Compradores</h4><button id="add">Adicionar</button>
+   <table id="tab"><thead><tr><th>Principal?</th><th>Documento</th><th>Nome</th><th>Telefone</th><th>% de compra</th></tr></thead><tbody></tbody></table>
+   <h4>Dados da transação</h4>
+   <label for="al">Aliquota</label><select id="al"><option></option><option>2% - Transmissões em geral</option><option>0,5% - Financiamento SFH</option></select>
+   <label for="dt">Data da transação</label><input id="dt" placeholder="Data da transação">
+   <label for="ti">Tipo de instrumento</label><input id="ti" placeholder="Ex: Lavrado/Cartório">
+   <label for="vl">Valor Normal</label><input id="vl" placeholder="R$ 0,00">
+   <label for="ob">Observações</label><textarea id="ob" placeholder="Observações"></textarea>
+   <h4>Anexos*</h4><div id="anx"><button id="addanx" title="Adicionar anexo">+</button></div>
+   <p>*Escritura ou contrato, matrícula atualizada do imóvel, comprovante de endereço do comprador, rg e cpf do comprador.</p>
+   <button id="conf">Confirmar Declaração</button><div id="res"></div>`;
+  // máscara simples de data e de dinheiro (como nos portais reais)
+  $('#dt').addEventListener('input', e => { const d = e.target.value.replace(/\D/g, '').slice(0, 8); e.target.value = d.length > 4 ? d.slice(0,2)+'/'+d.slice(2,4)+'/'+d.slice(4) : d.length > 2 ? d.slice(0,2)+'/'+d.slice(2) : d; });
+  $('#vl').addEventListener('input', e => { const d = e.target.value.replace(/\D/g, '').replace(/^0+/, '') || '0'; const c = d.padStart(3, '0'); e.target.value = 'R$ ' + c.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + c.slice(-2); });
+  $('#add').onclick = modalComprador; $('#addanx').onclick = modalAnexo;
+  $('#conf').onclick = () => {
+    if (!compradores.length || !$('#al').value || !anexos.length) { $('#res').textContent = 'Preencha os campos obrigatórios.'; return; }
+    if (Q.get('falha_confirmar')) return;   // simula o portal travado depois do clique
+    const n = '2026/' + String(Math.floor(Math.random() * 90000) + 10000);
+    window.__enviadas = (window.__enviadas || 0) + 1;
+    $('#res').innerHTML = `<div class="alert">Declaração registrada com sucesso. Protocolo nº ${n}</div>`;
+  };
+}
+function modalComprador() {
+  const m = el(`<div class="modal" role="dialog" aria-label="Dados do comprador"><div><h3>Dados do comprador</h3>
+   <label for="doc">Documento (CPF ou CNPJ)</label><span class="input-group"><input id="doc"><button id="bus">🔍</button></span>
+   <label for="nm">Nome</label><input id="nm">
+   ${Q.get('sem_percentual') ? '' : '<label for="pc">Percentual</label><input id="pc">'}
+   <label><input type="checkbox" id="pr"> Principal</label><label><input type="checkbox" id="vp"> Venda parcial</label>
+   <button id="cancel">Cancelar</button> <button id="sv">Salvar</button></div></div>`);
+  document.body.append(m);
+  m.querySelector('#bus').onclick = () => { const d = m.querySelector('#doc').value.replace(/\D/g, ''); if (PESSOAS[d]) m.querySelector('#nm').value = PESSOAS[d]; };
+  m.querySelector('#cancel').onclick = () => m.remove();
+  m.querySelector('#sv').onclick = () => {
+    const d = m.querySelector('#doc').value.replace(/\D/g, ''), pc = m.querySelector('#pc');
+    if (!d || !pc || !pc.value) return;
+    compradores.push({ d, n: m.querySelector('#nm').value, p: pc.value, pr: m.querySelector('#pr').checked });
+    $('#tab tbody').append(el(`<table><tr><td>${m.querySelector('#pr').checked ? '✓' : ''}</td><td>${d}</td><td>${m.querySelector('#nm').value}</td><td></td><td>${pc.value}</td></tr></table>`).querySelector('tr'));
+    m.remove();
+  };
+}
+function modalAnexo() {
+  const m = el(`<div class="modal" role="dialog" aria-label="Novo anexo"><div><h3>Novo anexo</h3>
+   <label class="btn">+ Selecionar arquivo <input type="file" id="arq" style="display:none"></label><p id="st"></p>
+   <input type="text" id="ds"> <button id="can">Cancelar</button> <button id="sel">Selecionar</button></div></div>`);
+  document.body.append(m);
+  m.querySelector('#arq').onchange = e => { const f = e.target.files[0]; setTimeout(() => { m.querySelector('#st').textContent = '✔ O upload do arquivo ' + f.name + ' foi concluído.'; m.dataset.nome = f.name; }, 300); };
+  m.querySelector('#can').onclick = () => m.remove();
+  m.querySelector('#sel').onclick = () => { if (!m.dataset.nome) return; anexos.push(m.dataset.nome); $('#anx').append(el(`<span class="pdf">PDF ${m.dataset.nome}</span>`)); m.remove(); };
+}
+window.addEventListener('hashchange', rota); rota();
+</script></body></html>

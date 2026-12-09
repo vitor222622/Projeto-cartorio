@@ -1,0 +1,6 @@
+tests
+dados
+mapa_portal
+.env
+__pycache__
+.pytest_cache

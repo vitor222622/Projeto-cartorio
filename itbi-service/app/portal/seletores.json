@@ -1,0 +1,48 @@
+{
+  "_leia_me": "Como achar cada campo no Portal do Contribuinte. Cada item tem várias tentativas, na ordem. 'visto' = conferido nas capturas de tela do guia (07/12/2026); 'a_confirmar' = parte borrada/oculta nas capturas: rode 'python -m app.portal.mapear' e ajuste aqui. Para trocar sem mexer no código, aponte PORTAL_SELETORES para uma cópia deste arquivo.",
+  "rotas": {
+    "login": "pcLogin/login",
+    "declaracao": "itbi-online/declaracao"
+  },
+  "login.usuario":   {"status": "visto",       "tentativas": [{"label": "CPF/CNPJ"}, {"css": "input[type=text]:near(:text('CPF/CNPJ'))"}, {"css": "form input[type=text]"}]},
+  "login.senha":     {"status": "a_confirmar", "tentativas": [{"label": "Senha"}, {"css": "input[type=password]"}]},
+  "login.entrar":    {"status": "visto",       "tentativas": [{"role": "button", "name": "Acessar", "exact": true}]},
+  "login.erro":      {"status": "visto",       "textos": ["Ocorreu um erro inesperado", "inválid", "incorret", "não confere", "bloquead"]},
+  "desafio_humano":  {"status": "regra",       "css": ["iframe[src*='recaptcha']", "iframe[src*='hcaptcha']", "[class*='captcha' i]", "[id*='captcha' i]"], "textos": ["não sou um robô", "certificado digital é obrigatório", "código de verificação"]},
+
+  "imovel.cadastro":      {"status": "visto",       "tentativas": [{"label": "Cadastro do imóvel"}]},
+  "imovel.tipo_pesquisa": {"status": "visto",       "tentativas": [{"label": "Tipo de pesquisa"}]},
+  "imovel.inscricao":     {"status": "a_confirmar", "tentativas": [{"label": "Nº Inscrição"}, {"label": "Inscrição"}, {"placeholder": "Inscrição"}, {"placeholder": "Nº Inscrição"}, {"css": "select + input, .form-group:has(select) ~ .form-group input[type=text]"}]},
+  "imovel.pesquisar":     {"status": "visto",       "tentativas": [{"role": "button", "name": "Pesquisar", "exact": true}]},
+  "imovel.painel":        {"status": "visto",       "tentativas": [{"css": ":has(> :text('Dados do imóvel'))"}, {"css": "div:has(> h4:text('Dados do imóvel'))"}], "rotulos": {"inscricao": "Inscrição municipal:", "proprietarios": "Proprietário:", "endereco": "Endereço do imóvel:"}},
+  "imovel.nao_encontrado": {"status": "a_confirmar", "textos": ["não encontrado", "nenhum imóvel", "não localizado", "inexistente"]},
+
+  "comprador.adicionar":  {"status": "visto",       "tentativas": [{"role": "button", "name": "Adicionar", "exact": true}]},
+  "comprador.modal":      {"status": "visto",       "tentativas": [{"role": "dialog", "name": "Dados do comprador"}, {"css": ".modal:has-text('Dados do comprador')"}]},
+  "comprador.documento":  {"status": "visto",       "tentativas": [{"label": "Documento (CPF ou CNPJ)"}, {"placeholder": "CPF"}, {"css": "input:near(:text('Documento (CPF ou CNPJ)'))"}]},
+  "comprador.buscar":     {"status": "a_confirmar", "tentativas": [{"css": ".input-group button, .input-group-append button, .input-group-btn button"}, {"role": "button", "name": "Pesquisar"}, {"role": "button", "name": "Buscar"}]},
+  "comprador.nome":       {"status": "a_confirmar", "tentativas": [{"label": "Nome"}, {"label": "Nome/Razão social"}]},
+  "comprador.percentual": {"status": "a_confirmar", "tentativas": [{"label": "% de compra"}, {"label": "Percentual de compra"}, {"label": "Percentual"}, {"label": "Porcentagem"}, {"label": "%"}]},
+  "comprador.principal":  {"status": "a_confirmar", "tentativas": [{"label": "Principal"}, {"label": "Responsável principal"}, {"label": "Principal responsável"}, {"label": "Principal?"}]},
+  "comprador.venda_parcial": {"status": "a_confirmar", "tentativas": [{"label": "Venda parcial"}]},
+  "comprador.salvar":     {"status": "a_confirmar", "tentativas": [{"role": "button", "name": "Salvar"}, {"role": "button", "name": "Confirmar"}, {"role": "button", "name": "Incluir"}, {"role": "button", "name": "Gravar"}, {"role": "button", "name": "Adicionar", "exact": true}]},
+  "comprador.tabela":     {"status": "visto",       "tentativas": [{"css": "table:has(th:text('% de compra'))"}]},
+
+  "transacao.aliquota":   {"status": "visto",       "tentativas": [{"label": "Aliquota"}, {"label": "Alíquota"}]},
+  "transacao.data":       {"status": "visto",       "tentativas": [{"label": "Data da transação"}, {"placeholder": "Data da transação"}]},
+  "transacao.tipo_instrumento": {"status": "visto", "tentativas": [{"label": "Tipo de instrumento"}, {"placeholder": "Ex: Lavrado/Cartório"}]},
+  "transacao.valor":      {"status": "visto",       "tentativas": [{"label": "Valor Normal"}, {"placeholder": "R$ 0,00"}]},
+  "transacao.observacoes": {"status": "visto",      "tentativas": [{"label": "Observações"}, {"placeholder": "Observações"}]},
+
+  "anexo.adicionar":      {"status": "a_confirmar", "tentativas": [{"css": "[title*='anexo' i]"}, {"css": ":text('Anexos') ~ * button, :text('Anexos') ~ * a"}, {"css": ".fa-plus-circle, .glyphicon-plus-sign"}, {"role": "button", "name": "Adicionar anexo"}]},
+  "anexo.modal":          {"status": "visto",       "tentativas": [{"role": "dialog", "name": "Novo anexo"}, {"css": ".modal:has-text('Novo anexo')"}]},
+  "anexo.arquivo":        {"status": "a_confirmar", "tentativas": [{"css": "input[type=file]"}]},
+  "anexo.upload_ok":      {"status": "a_confirmar", "textos": ["upload", "concluído", "enviado com sucesso"]},
+  "anexo.descricao":      {"status": "visto",       "tentativas": [{"label": "Descrição"}, {"css": "input[type=text]:visible"}]},
+  "anexo.selecionar":     {"status": "visto",       "tentativas": [{"role": "button", "name": "Selecionar", "exact": true}]},
+  "anexo.lista":          {"status": "a_confirmar", "tentativas": [{"css": ":text('Anexos') ~ *"}]},
+
+  "confirmar":            {"status": "visto",       "tentativas": [{"role": "button", "name": "Confirmar Declaração"}]},
+  "confirmacao.sucesso":  {"status": "a_confirmar", "textos": ["sucesso", "protocolo", "confirmada", "registrada", "enviada"]},
+  "confirmacao.numero_regex": "(?:protocolo|declara[cç][aã]o|n[ºo°]|n[uú]mero)\\D{0,20}(\\d[\\d./-]{2,})"
+}

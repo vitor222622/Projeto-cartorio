@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Controle de Escrituras · 1º Tabelionato de Notas de Toledo</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#003c5c">
+<!-- Só roda scripts deste site e só conversa com o Google Apps Script e com o serviço ITBI (Railway). Sem fontes nem scripts de terceiros. -->
+<!-- v2.8: se o serviço ITBI tiver domínio próprio, troque https://*.up.railway.app pelo endereço dele. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src https://script.google.com https://*.googleusercontent.com https://*.up.railway.app http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; manifest-src 'self'; worker-src 'self'">
+<link rel="icon" href="selo.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="itbi.css">
+</head>
+<body>
+<a class="pular" href="#tabela">Ir para a tabela de escrituras</a>
+
+<!-- ───────── Topo: selo + título + usuário ───────── -->
+<header class="topo">
+  <div class="topo-marca">
+    <button id="btnLab" class="btn-lab hidden" type="button" aria-label="Testes de visual e preferências" aria-expanded="false" title="Testes de visual">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+    </button>
+    <span class="selo-badge"><img src="selo-branco.png" alt="Selo do 1º Tabelionato de Notas de Toledo"></span>
+    <div>
+      <h1 id="titulo" class="topo-titulo">Controle de Escrituras</h1>
+      <p class="topo-sub">1º Tabelionato de Notas · Toledo – PR</p>
+    </div>
+  </div>
+  <!-- aparece depois do login -->
+  <div id="userbar" class="userbar hidden">
+    <span id="userAvatar" class="avatar" aria-hidden="true"></span>
+    <span class="user-txt"><strong id="userNome"></strong><small id="userPerfil"></small><small id="userSessao" class="sessao"></small></span>
+    <div class="menu" id="menuUser">
+      <button class="btn ghost small menu-btn" type="button" aria-haspopup="true" aria-expanded="false">Menu ▾</button>
+      <div class="menu-lista" role="menu">
+        <button id="btnHistorico" class="btn small hidden" type="button" role="menuitem" title="Quem alterou o quê (aba LOG)">Histórico de alterações</button>
+        <button id="btnUsuarios" class="btn small hidden" type="button" role="menuitem">Usuários</button>
+        <button id="btnSenha" class="btn small" type="button" role="menuitem">Trocar senha</button>
+        <button id="btnSair" class="btn small" type="button" role="menuitem">Sair</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ───────── Resumo por status (clique para filtrar) ───────── -->
+<section class="resumo" aria-label="Resumo por status">
+  <div id="resumo" class="resumo-lista"></div>
+</section>
+
+<!-- ───────── Ferramentas ───────── -->
+<section class="ferramentas" aria-label="Busca e filtros">
+  <label class="busca">
+    <span class="sr">Buscar escritura</span>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+    <input id="busca" type="search" placeholder="Buscar por ficha, protocolo, tipo, observação…" autocomplete="off">
+  </label>
+  <button id="btnFiltros" class="btn" type="button" aria-expanded="false" aria-controls="painelFiltros" title="Visões rápidas e filtros por coluna">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span>Filtros</span><span id="filtrosQtd" class="qtd"></span>
+  </button>
+  <div id="minhasVisoes" class="minhas-visoes hidden"></div>
+  <div id="alertas" class="alertas" aria-label="Alertas de prazo"></div>
+  <button id="btnLimpar" class="btn hidden" type="button">Limpar filtros</button>
+  <span class="grow"></span>
+  <div class="menu" id="menuMais">
+    <button class="btn menu-btn" type="button" aria-haspopup="true" aria-expanded="false">Mais ▾</button>
+    <div class="menu-lista" role="menu">
+      <button id="btnRelatorio" class="btn" type="button" role="menuitem" title="Totais do mês, situação e prazos (com impressão)">Relatório mensal</button>
+      <button id="btnCsv" class="btn" type="button" role="menuitem" title="Baixa um .csv com exatamente o que está na tela">Exportar CSV</button>
+      <button id="btnImprimir" class="btn" type="button" role="menuitem" title="Imprimir ou salvar em PDF o que está filtrado">Imprimir / PDF</button>
+      <button id="btnAtualizar" class="btn" type="button" role="menuitem" title="Ler a planilha de novo">Atualizar agora</button>
+    </div>
+  </div>
+  <button id="btnNova" class="btn primary" type="button">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Nova escritura</span>
+  </button>
+</section>
+
+<!-- ───────── Filtros por coluna + legenda dos prazos ───────── -->
+<aside id="painelLab" class="painel-lab hidden" aria-label="Testes de visual"></aside>
+
+<div id="ativos" class="ativos hidden" aria-label="Filtros em uso"></div>
+
+<section id="painelFiltros" class="filtros hidden" aria-label="Filtros por coluna">
+  <div id="visoes" class="visoes" role="group" aria-label="Visões rápidas e urgência de prazos"><span class="visoes-rot">Visões rápidas</span></div>
+  <div id="filtrosDet" class="filtros-det">
+    <div id="filtrosLista" class="filtros-lista"></div>
+  </div>
+</section>
+
+<!-- ───────── Lista ───────── -->
+<main class="folha">
+  <div id="aviso" class="aviso hidden" role="alert">
+    <span id="avisoTxt"></span>
+    <button id="btnRetry" class="btn small" type="button">Tentar de novo</button>
+  </div>
+
+  <div id="impCabecalho" class="imp-cab" aria-hidden="true"></div>
+
+  <div id="skel" class="skel hidden" aria-hidden="true"></div>
+
+  <div class="tabela-scroll" id="tabelaScroll">
+    <table id="tabela" class="tabela" aria-label="Escrituras">
+      <colgroup id="colgroup"></colgroup>
+      <thead><tr id="cabecalho"></tr></thead>
+      <tbody id="corpo"></tbody>
+    </table>
+  </div>
+  <div id="cartoes" class="cartoes" aria-label="Escrituras"></div>
+
+  <p id="vazio" class="vazio hidden"></p>
+  <p id="maisWrap" class="mais hidden"><button id="btnMais" class="btn" type="button"></button></p>
+</main>
+
+<!-- ───────── Rodapé ───────── -->
+<footer class="rodape">
+  <span class="aba" id="abaNome">Controle de escrituras</span>
+  <span class="grow"></span>
+  <button id="btnAtalhos" class="btn-link" type="button" title="Atalhos de teclado e cores dos prazos (?)">Ajuda</button>
+  <a class="btn-link" href="manual.html" target="_blank" rel="noopener">Manual</a>
+  <span id="sync" class="sync" aria-live="polite"></span>
+  <span id="contador">Carregando…</span>
+</footer>
+
+<!-- ───────── Entrada (usuário e senha) ───────── -->
+<div id="gate" class="gate hidden" role="dialog" aria-modal="true" aria-labelledby="gateTitulo">
+  <aside class="gate-marca">
+    <div class="gate-marca-topo">
+      <img class="gate-selo" src="selo-branco.png" alt="Selo do 1º Tabelionato de Notas de Toledo">
+    </div>
+    <div class="gate-marca-corpo">
+      <p class="eyebrow claro">1º Tabelionato de Notas</p>
+      <p class="gate-nome" aria-hidden="true">Controle de<br>Escrituras</p>
+      <span class="regua" aria-hidden="true"></span>
+      <p class="gate-local">Toledo · Paraná</p>
+    </div>
+    <p class="gate-nota">Acesso restrito aos colaboradores autorizados do cartório.</p>
+  </aside>
+
+  <section class="gate-lado">
+    <form id="gateForm" class="gate-form" novalidate>
+      <p class="eyebrow">Acesso restrito</p>
+      <h2 id="gateTitulo">Entrar</h2>
+      <p class="gate-ajuda">Use o usuário e a senha que o cartório forneceu. O login vale por 12 horas.</p>
+
+      <div class="fld">
+        <label for="gateUsuario">Usuário</label>
+        <input id="gateUsuario" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="erroUsuario">
+        <p id="erroUsuario" class="fld-erro" role="alert"></p>
+      </div>
+
+      <div class="fld">
+        <label for="gateSenha">Senha</label>
+        <div class="senha-wrap">
+          <input id="gateSenha" type="password" autocomplete="current-password" aria-describedby="erroSenha gateCaps">
+          <button id="gateToggle" class="olho" type="button" aria-label="Mostrar senha" aria-pressed="false">
+            <svg class="i-ver" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg class="i-ocultar hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 5.7A10 10 0 0 1 12 5.5c6.4 0 10 6.5 10 6.5a17 17 0 0 1-3.2 3.9M6.4 7.3A17 17 0 0 0 2 12s3.6 6.5 10 6.5a9.8 9.8 0 0 0 4-.9M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+          </button>
+        </div>
+        <p id="gateCaps" class="caps hidden">Caps Lock está ligado.</p>
+        <p id="erroSenha" class="fld-erro" role="alert"></p>
+      </div>
+
+      <label class="chk"><input id="gateLembrar" type="checkbox" checked><span class="chk-caixa" aria-hidden="true"></span> Manter conectado neste computador <small class="gate-aviso">(use só em computador do cartório)</small></label>
+
+      <p id="gateErro" class="gate-erro" role="alert"></p>
+
+      <button id="gateEntrar" class="btn primary grande" type="submit">
+        <span class="rot">Entrar</span>
+        <svg class="seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        <span class="spin" aria-hidden="true"></span>
+      </button>
+
+      <p class="gate-rodape">Esqueceu a senha? Peça a um administrador do cartório para redefinir.</p>
+    </form>
+  </section>
+</div>
+
+<div id="modalRoot"></div>
+<div id="toastRoot" aria-live="polite"></div>
+
+<script src="app.js"></script>
+<script src="itbi.js"></script>
+<script src="animacoes.js"></script>
+</body>
+</html>

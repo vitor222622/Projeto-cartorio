@@ -1,0 +1,8 @@
+[build]
+builder = "DOCKERFILE"
+
+[deploy]
+healthcheckPath = "/saude"
+healthcheckTimeout = 60
+restartPolicyType = "ON_FAILURE"
+numReplicas = 1          # UMA instância: o worker roda dentro dela (evita dois robôs no portal ao mesmo tempo)

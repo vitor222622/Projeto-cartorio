@@ -1,0 +1,11 @@
+node_modules/
+*.log
+.DS_Store
+# serviço ITBI: dados, segredos e documentos NUNCA vão para o GitHub
+.env
+dados/
+mapa_portal/
+__pycache__/
+.pytest_cache/
+*.sqlite3
+itbi-service/tests/fixtures/

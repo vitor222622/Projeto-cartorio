@@ -1,0 +1,9 @@
+{
+  "name": "Controle de Escrituras",
+  "short_name": "Escrituras",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f3f0e6",
+  "theme_color": "#003c5c",
+  "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+}
