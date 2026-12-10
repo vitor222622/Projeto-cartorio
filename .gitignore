@@ -11,3 +11,4 @@ __pycache__/
 itbi-service/tests/fixtures/
 itbi-service/tessdata/
 itbi-service/.venv/
+*.reg

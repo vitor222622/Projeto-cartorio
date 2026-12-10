@@ -193,7 +193,13 @@ class ExecutorPortal:
         if not usuario or not senha:
             raise IntervencaoNecessaria("Credenciais do portal não configuradas (PORTAL_USUARIO / PORTAL_SENHA no servidor).")
         self.etapa("login", "Abrindo o portal e entrando")
-        self.page.goto(_url(self.S["rotas"]["login"]), wait_until="domcontentloaded", timeout=self.t)
+        try:
+            self.page.goto(_url(self.S["rotas"]["login"]), wait_until="domcontentloaded", timeout=self.t)
+        except Exception as e:
+            if "Timeout" not in str(e):
+                raise
+            raise IntervencaoNecessaria("O portal não abriu em 30 segundos. Se o Chrome do robô mostrou 'Selecione um certificado', "
+                                        "rode windows\\certificado_portal_ligar.reg (ou escolha o certificado na janela) e tente de novo.")
         self.checar_desafio()
         self.preencher("login.usuario", usuario, conferir="nenhum")
         el = self.achar("login.senha")
