@@ -26,8 +26,8 @@ if not exist "C:\Program Files\Tesseract-OCR\tesseract.exe" (
 )
 
 echo [3/5] Baixando o português para o leitor de PDF escaneado...
-if not exist tessdata mkdir tessdata
-powershell -NoProfile -Command "foreach($l in 'por','osd'){ $d='tessdata\'+$l+'.traineddata'; if(-not (Test-Path $d)){ Invoke-WebRequest -UseBasicParsing ('https://github.com/tesseract-ocr/tessdata_fast/raw/main/'+$l+'.traineddata') -OutFile $d } }"
+if not exist "%LOCALAPPDATA%\ITBI\tessdata" mkdir "%LOCALAPPDATA%\ITBI\tessdata"
+powershell -NoProfile -Command "foreach($l in 'por','osd'){ $d=$env:LOCALAPPDATA+'\ITBI\tessdata\'+$l+'.traineddata'; if(-not (Test-Path $d)){ Invoke-WebRequest -UseBasicParsing ('https://github.com/tesseract-ocr/tessdata_fast/raw/main/'+$l+'.traineddata') -OutFile $d } }"
 
 echo [4/5] Instalando as bibliotecas do robô...
 if not exist .venv python -m venv .venv
