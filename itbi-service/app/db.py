@@ -245,5 +245,9 @@ def finalizar_job(jid, status, erro=None):
     con = conectar()
     try:
         con.execute("UPDATE jobs SET status=?, erro=?, lease_ate=0 WHERE id=?", (status, (erro or "")[:2000], jid))
+        r = con.execute("SELECT params FROM jobs WHERE id=?", (jid,)).fetchone()
+        if r and r["params"] and '"tk"' in r["params"]:          # o login guardado só serve para este envio
+            pr = json.loads(r["params"]); pr.pop("tk", None)
+            con.execute("UPDATE jobs SET params=? WHERE id=?", (json.dumps(pr), jid))
     finally:
         con.close()

@@ -165,10 +165,15 @@ class ExecutorPortal:
 
     def escolher(self, chave, opcao, escopo=None, contem=False):
         el = self.achar(chave, escopo)
-        opcoes = [o.strip() for o in el.locator("option").all_inner_texts()]
-        alvo = next((o for o in opcoes if norm(o) == norm(opcao)), None)
-        if alvo is None and contem:     # ex.: "Solicitação Depto da Receita - Versão: 6" (a versão pode mudar)
-            alvo = next((o for o in opcoes if norm(opcao) in norm(o)), None)
+        limite = time.time() + self.t / 1000
+        while True:                     # no portal real as opções chegam DEPOIS da tela (carregam do servidor)
+            opcoes = [o.strip() for o in el.locator("option").all_inner_texts()]
+            alvo = next((o for o in opcoes if norm(o) == norm(opcao)), None)
+            if alvo is None and contem:     # ex.: "Solicitação Depto da Receita - Versão: 6" (a versão pode mudar)
+                alvo = next((o for o in opcoes if norm(opcao) in norm(o)), None)
+            if alvo is not None or time.time() > limite:
+                break
+            self.page.wait_for_timeout(300)
         if alvo is None:
             self.foto("opcao_" + chave.replace(".", "_"))
             raise DivergenciaPortal(f"A opção '{opcao}' não existe em '{chave}'. Opções do portal: {', '.join(o for o in opcoes if o) or '(vazio)'}.")
@@ -374,6 +379,17 @@ class ExecutorPortal:
         sucesso = [norm(t) for t in self.S["confirmacao.sucesso"]["textos"]]
         antes = norm(self.texto_tela())
         self.achar("confirmar").click()
+        # 2º passo do portal: "Confirmação de valores declarados" — confere o valor total antes de "Confirmar envio"
+        modal = self.achar("confirmacao.valores_modal", espera_ms=max(self.t, 30000))
+        txt = re.sub(r"\s+", " ", modal.inner_text())
+        mv = re.search(r"Valor total:?\s*R?\$?\s*([\d.]+,\d{2})", txt)
+        esperado = getattr(self, "_valor_esperado", None)
+        if esperado is not None and (not mv or so_digitos(mv.group(1)).lstrip("0") != so_digitos(dinheiro_br(esperado)).lstrip("0")):
+            self.foto("valor_total_diferente")
+            raise DivergenciaPortal(f"O portal mostrou valor total {mv.group(1) if mv else '?'}, mas a declaração é de {dinheiro_br(esperado)}. Não confirmei o envio.")
+        self.foto("confirmacao_valores")
+        antes = norm(self.texto_tela())
+        self.achar("confirmacao.confirmar_envio", modal).click()
         limite = time.time() + max(self.t, 60000) / 1000
         tela, achou = "", None
         while time.time() < limite:
@@ -389,7 +405,7 @@ class ExecutorPortal:
         plana = re.sub(r"\s+", " ", tela)
         i = norm(plana).find(achou)
         trecho = plana[max(0, i - 150): i + 200]
-        m = re.search(self.S["confirmacao.numero_regex"], trecho, re.I)
+        m = re.search(self.S["confirmacao.numero_regex"], plana, re.I) or re.search(self.S["confirmacao.numero_regex"], trecho, re.I)
         self.etapa("confirmado", "Declaração confirmada no portal")
         return {"protocolo": m.group(1) if m else "", "mensagem": trecho}
 
@@ -482,6 +498,7 @@ class ExecutorPortal:
         for caminho, descricao in anexos:
             self.anexar(caminho, descricao)
         self.conferir_tela(decl)
+        self._valor_esperado = decl["transacao"]["valor"]
         res = {"imovel_portal": portal_imovel, "enviado": False}
         if enviar:
             res.update(self.confirmar())

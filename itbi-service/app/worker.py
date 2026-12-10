@@ -163,6 +163,7 @@ def tarefa_executar(job):
             protos = ", ".join(x.get("protocolo") or "(sem número na tela)" for x in res_decls)
             db.mudar_estado(con, pid, db.ENVIADO, "sistema", f"Enviado à prefeitura. Protocolo(s): {protos}",
                             resultado={"declaracoes": res_decls, "modo": modo}, modo="real", etapa_portal="fim")
+            _protocolo_na_ficha(con, pid, p.get("ficha"), res_decls, job)
         else:
             db.mudar_estado(con, pid, db.AGUARDANDO_CONFIRMACAO, "sistema",
                             "TESTE concluído: portal preenchido e conferido, 'Confirmar Declaração' NÃO foi clicado. Veja os prints.",
@@ -186,6 +187,25 @@ def tarefa_executar(job):
         con.close()
         for caminho, _ in anexos:
             armazenamento.apagar_temporario(caminho)
+
+
+def _protocolo_na_ficha(con, pid, ficha, res_decls, job):
+    from . import planilha, seguranca
+    protos = [x.get("protocolo") for x in res_decls if x.get("protocolo")]
+    if len(res_decls) != 1 or len(protos) != 1:
+        db.registrar(con, pid, "robô", None, None, "Mais de uma declaração (ou protocolo não lido): coloque o(s) protocolo(s) na ficha à mão.")
+        return
+    tk = ""
+    try:
+        if job["params"].get("tk"):
+            tk = seguranca.decifrar(job["params"]["tk"].encode()).decode()
+    except Exception:
+        tk = ""
+    ok, msg = planilha.gravar_protocolo(tk, ficha, protos[0])
+    db.registrar(con, pid, "robô", None, None, msg)
+    res = db.obter(con, pid).get("resultado") or {}
+    res["ficha_atualizada"] = ok
+    db.atualizar(con, pid, resultado=res)
 
 
 TAREFAS = {"extrair": tarefa_extrair, "executar": tarefa_executar}

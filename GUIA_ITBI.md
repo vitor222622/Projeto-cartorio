@@ -104,3 +104,9 @@ Login, pesquisa do imóvel, janela do comprador, dados da transação, anexos e 
 - Valores fixos (podem ser trocados no `.env`): RURAL_ASSUNTO (Solicitação Depto da Receita), RURAL_DESCRICAO (Solicitação de guia de ITBI), RURAL_REQUERENTE_DOC (CNPJ do cartório), RURAL_CONTATO_NOME/TELEFONE/EMAIL/CELULAR.
 - Anexos: escritura e matrícula. Teste para antes de **Gravar**; o envio real segue as mesmas travas do urbano.
 - Campos conferidos no portal real em 10/12/2026 (ids: #codigoEntidade, #idTipoProcesso, #aceitouInstrucoes, #descricao, #manterSigilo, #documento, #codigoPessoa, #nome, #enderecoAssuntoMesmoDoRequerente, #nomeContato, #telefoneContato, #emailContato, #celularContato, anexo igual ao ITBI, #gravar). reCAPTCHA é invisível (não pede clique). "Gravar" nunca foi clicado: a mensagem de sucesso ainda não foi vista.
+
+## Depois do envio (print real de 10/12/2026)
+- "Confirmar Declaração" abre **"Confirmação de valores declarados"** (Valor total + Editar valores / Confirmar envio). O robô confere o valor total com a declaração e só então clica **Confirmar envio**.
+- Depois vem **"Declaração inserida com sucesso ... Procotolo nº 20261210140139"** (14 dígitos; o portal escreve "Procotolo").
+- O robô coloca o protocolo na **ficha** (coluna PROTOCOLO) pelo Apps Script, com o login de quem autorizou, e sugere a data limite (+1 mês) se estiver vazia. Nunca troca um protocolo que já esteja na ficha. Permuta (2 protocolos): à mão.
+- As opções dos campos do portal carregam depois da tela: o robô espera elas aparecerem.

@@ -399,16 +399,14 @@
   ]
  },
  "confirmacao.sucesso": {
-  "status": "a_confirmar",
+  "status": "visto",
+  "_obs": "print de 10/12/2026: 'Declaração inserida com sucesso. ... Procotolo nº 20261210140139' (o portal escreve 'Procotolo')",
   "textos": [
-   "sucesso",
-   "protocolo",
-   "confirmada",
-   "registrada",
-   "enviada"
+   "inserida com sucesso",
+   "sucesso"
   ]
  },
- "confirmacao.numero_regex": "(?:protocolo|declara[cç][aã]o|n[ºo°]|n[uú]mero)\\D{0,20}(\\d[\\d./-]{2,})",
+ "confirmacao.numero_regex": "(?:pro[ct]o[ct]olo|protocolo)\\s*n?\\s*[º°o.]?\\s*:?\\s*(\\d{6,})",
  "_conferido_em": "10/12/2026 no portal real: login, pesquisa do imóvel, painel do imóvel, janela do comprador (lupa traz nome/telefone/endereço como texto; porcentagem do imóvel 1–100, passo 0,1; principal; venda parcial; Registrar), transação (Aliquota = Normal/Financiado/Normal e Financiado; Valor Normal; Data da transação com calendário; Tipo de instrumento; Observações), anexos (máx. 10 MB, janela 'Novo anexo' com descrição obrigatória) e botão Confirmar Declaração. Ainda NÃO visto: a mensagem depois de confirmar (nunca foi clicado).",
  "comprador.nome_texto": {
   "status": "conferido",
@@ -595,6 +593,32 @@
    "processo gerado",
    "protocolo",
    "número do processo"
+  ]
+ },
+ "confirmacao.valores_modal": {
+  "status": "visto",
+  "_obs": "print de 10/12/2026: depois de 'Confirmar Declaração' abre 'Confirmação de valores declarados' (Valor total + Editar valores / Confirmar envio)",
+  "tentativas": [
+   {
+    "css": "ngb-modal-window:has-text('Confirmação de valores declarados')"
+   },
+   {
+    "role": "dialog",
+    "name": "Confirmação de valores declarados"
+   }
+  ]
+ },
+ "confirmacao.confirmar_envio": {
+  "status": "visto",
+  "tentativas": [
+   {
+    "role": "button",
+    "name": "Confirmar envio",
+    "exact": true
+   },
+   {
+    "css": "button:has-text('Confirmar envio')"
+   }
   ]
  }
 }

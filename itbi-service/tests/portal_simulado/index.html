@@ -39,9 +39,10 @@ function login() {
 function declaracao() {
   compradores = []; anexos = []; imovel = null;
   app.innerHTML = `<h2>Declaração de Transação Imobiliária</h2><div id="pesq"><h4>Dados do imóvel</h4>
-   <label for="model">Cadastro do imóvel</label><select id="cadastroImovel"><option></option><option>Imóvel urbano</option><option>Imóvel rural</option></select>
+   <label for="model">Cadastro do imóvel</label><select id="cadastroImovel"></select>
    <label for="model">Tipo de pesquisa</label><select id="searchTypeUrbano"><option></option><option>Nº Inscrição</option><option>Indicação fiscal</option><option>CPF</option><option>CNPJ</option></select>
    <label for="model">Inscrição municipal</label><input id="numeroInscricao" placeholder="Ex: 123456" type="text"> <button id="limpar-formulario">Limpar</button> <button id="botao-pesquisar">Pesquisar</button><p id="msg"></p></div><div id="form"></div>`;
+  setTimeout(() => { $('#cadastroImovel').innerHTML = '<option></option><option>Imóvel urbano</option><option>Imóvel rural</option>'; }, 1200);   // o portal real carrega as opções depois
   $('#botao-pesquisar').onclick = () => setTimeout(() => {
     const k = $('#numeroInscricao').value.replace(/\D/g, '').replace(/^0+/, ''); const im = IMOVEIS[k];
     if (!im) { $('#msg').textContent = 'Imóvel não encontrado.'; return; }
@@ -68,10 +69,20 @@ function formulario() {
   $('#button-clear').onclick = modalComprador; $('#adicionar-arquivo').onclick = modalAnexo;
   $('#button-confirmar-declaracao').onclick = () => {
     if (!compradores.length || !$('#aliquota').value || !anexos.length) { $('#res').textContent = 'Preencha os campos obrigatórios.'; return; }
-    if (Q.get('falha_confirmar')) return;   // simula o portal travado depois do clique
-    const n = '2026/' + String(Math.floor(Math.random() * 90000) + 10000);
-    window.__enviadas = (window.__enviadas || 0) + 1;
-    $('#res').innerHTML = `<div class="alert">Declaração registrada com sucesso. Protocolo nº ${n}</div>`;
+    // como no portal real (print de 10/12/2026): 1º a janela de valores, depois a do protocolo
+    const total = document.querySelector('[formcontrolname=valorTransacao]').value;
+    const m = el(`<ngb-modal-window role="dialog" class="modal fade show d-block"><div class="modal-dialog"><h4 class="modal-title">Confirmação de valores declarados</h4>
+      <p><b>Valor total:</b> ${total}</p><button class="btn btn-danger">Editar valores</button> <button class="btn btn-secondary">Confirmar envio</button></div></ngb-modal-window>`);
+    document.body.append(m);
+    m.querySelector('.btn-danger').onclick = () => m.remove();
+    m.querySelector('.btn-secondary').onclick = () => {
+      m.remove();
+      if (Q.get('falha_confirmar')) return;   // simula o portal travado depois do clique
+      const n = '2026' + String(Math.floor(Math.random() * 9e9) + 1e9);
+      window.__enviadas = (window.__enviadas || 0) + 1;
+      document.body.append(el(`<ngb-modal-window role="dialog" class="modal fade show d-block"><div class="modal-dialog"><h4 class="modal-title">Protocolo da declaração de transação imobiliária</h4>
+        <p>Declaração inserida com sucesso. Por favor, anote o número do seu protocolo: Procotolo nº ${n}</p><button class="btn">Fechar</button></div></ngb-modal-window>`));
+    };
   };
 }
 function modalComprador() {

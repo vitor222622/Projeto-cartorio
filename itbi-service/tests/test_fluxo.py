@@ -1,4 +1,5 @@
 """Fluxo completo: site → API → fila → leitura → conferência → portal (SIMULADOR) → histórico."""
+import re
 import time
 
 import pytest
@@ -96,7 +97,9 @@ def test_fluxo_teste_e_envio_real(cli, ambiente, monkeypatch):
     rodar_fila()
     d = detalhe(cli, pid)
     assert d["processo"]["estado"] == "ENVIADO", d["eventos"][-1]
-    assert d["processo"]["resultado"]["declaracoes"][0]["protocolo"].startswith("2026/")
+    assert re.fullmatch(r"2026\d{10}", d["processo"]["resultado"]["declaracoes"][0]["protocolo"])
+    assert d["processo"]["resultado"]["ficha_atualizada"] is True
+    assert any("seria colocado na ficha 42802" in e["mensagem"] for e in d["eventos"])
     lista = cli.get("/processos?ficha=42802", headers=LEITOR).json["processos"]
     assert lista[0]["protocolos"]
     # mesma declaração de novo: o envio real é bloqueado (duplicidade)

@@ -163,7 +163,8 @@
       const protos = (res.declaracoes || []).map(d => d.protocolo).filter(Boolean).concat(res.protocolo_manual ? [res.protocolo_manual] : []);
       return h('div', { class: 'cred' }, h('b', { text: 'Declaração enviada à prefeitura.' }),
         protos.map(n => h('div', {}, 'Protocolo: ', h('code', { text: n }), ' ', h('button', { class: 'btn small', type: 'button', text: 'Copiar', onclick: () => navigator.clipboard.writeText(n).then(() => toast('Copiado: ' + n)) }))),
-        h('p', { class: 'dica', text: 'Se for o caso, coloque o protocolo na ficha da escritura (coluna PROTOCOLO) para o prazo do ITBI começar a contar.' }));
+        h('p', { class: 'dica', text: res.ficha_atualizada ? 'O robô já colocou o protocolo na ficha ' + (p.ficha || '') + ' (coluna PROTOCOLO): o prazo do ITBI começou a contar.'
+          : 'Coloque o protocolo na ficha da escritura (coluna PROTOCOLO) para o prazo do ITBI começar a contar. Veja o motivo no histórico.' }));
     }
     if (p.estado === 'VERIFICAR_MANUALMENTE') {
       const num = h('input', { type: 'text', placeholder: 'protocolo (se achou)', maxlength: '40' });

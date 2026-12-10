@@ -5,7 +5,7 @@ from functools import wraps
 
 from flask import Flask, g, jsonify, request, send_file
 
-from . import armazenamento, auth, db, regras
+from . import armazenamento, auth, db, regras, seguranca
 from .config import cfg
 from .seguranca import chave_configurada, configurar_logs, mascarar
 
@@ -300,7 +300,11 @@ def criar_app():
                 extra = dict(autorizado_por=g.u["usuario"], autorizado_em=db.agora())
                 msg = f"ENVIO DEFINITIVO autorizado por {g.u['nome']}"
             db.mudar_estado(con, pid, db.PRONTO_PARA_EXECUTAR, g.u["usuario"], msg, validacao=val, etapa_portal="", **extra)
-            db.enfileirar(con, pid, "executar", {"modo": modo})
+            params = {"modo": modo}
+            if modo == "real":   # para colocar o protocolo na ficha depois (apagado assim que usado)
+                tok = request.headers.get("Authorization", "")[7:]
+                params["tk"] = seguranca.cifrar(tok.encode()).decode()
+            db.enfileirar(con, pid, "executar", params)
             return jsonify(ok=True, processo=db.obter(con, pid))
 
     @app.route("/processos/<pid>/cancelar", methods=["POST", "OPTIONS"])
