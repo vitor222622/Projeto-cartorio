@@ -144,7 +144,7 @@ def validar(dados: dict, extraido: dict = None, docs: list = None, hoje: date = 
         elif aliq not in ALIQUOTAS_SUPORTADAS:
             r.erro(f"{p}.transacao.aliquota", f"'{aliq}' ainda não é preenchido pelo robô (os campos do valor financiado não foram mapeados). Faça esta declaração manualmente.")
         if not (tr.get("tipo_instrumento") or "").strip():
-            r.aviso(f"{p}.transacao.tipo_instrumento", "Tipo de instrumento vazio (no portal o exemplo é 'Lavrado/Cartório').")
+            r.aviso(f"{p}.transacao.tipo_instrumento", "Tipo de instrumento vazio (o cartório usa 'ESCRITURA').")
 
     # anexos
     tipos = {x.get("tipo") for x in docs}

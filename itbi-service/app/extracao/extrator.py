@@ -83,7 +83,7 @@ def montar_proposta(esc: dict, mat: dict) -> dict:
                        "endereco": imovel.get("endereco") or ""},
             "fracao_transmitida": fr,
             "compradores": compradores,
-            "transacao": {"data": data, "valor": valor or "", "aliquota": aliq_padrao, "tipo_instrumento": "Lavrado/Cartório", "observacoes": ""},
+            "transacao": {"data": data, "valor": valor or "", "aliquota": aliq_padrao, "tipo_instrumento": "ESCRITURA", "observacoes": ""},
         }
 
     if tipo == "permuta" and esc.get("permuta"):
