@@ -17,7 +17,7 @@
   // ║  Ela começa com https://script.google.com/ e termina em /exec  (veja o GUIA.md).  ║
   // ║  Só o endereço entre as aspas muda — não apague as aspas nem o ponto e vírgula.   ║
   // ╚══════════════════════════════════════════════════════════════════════════════════╝
-  const API_URL = 'COLE_AQUI_A_URL_DO_APPS_SCRIPT';   // termina em /exec
+  const API_URL = 'https://script.google.com/macros/s/AKfycbwmy2cSrdQjitr6xmurG_7y-ewsiyr_4hiDPEwule9617Q22fT_TNmmLG_bY9tGB1piMw/exec';   // termina em /exec
   // Trava de segurança: o login só é enviado para o Google (https) — ou para um teste local. Qualquer outro endereço é recusado.
   const API_CONFIGURADA = /^https:\/\/script\.google\.com\/.+\/exec$/.test(API_URL) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(API_URL);
   const DEBOUNCE_BUSCA_MS = 160;                      // espera a pessoa parar de digitar antes de filtrar
