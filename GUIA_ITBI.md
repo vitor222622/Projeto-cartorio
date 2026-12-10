@@ -103,4 +103,4 @@ Login, pesquisa do imóvel, janela do comprador, dados da transação, anexos e 
 - O robô escolhe o caminho pelo campo "Cadastro do imóvel" da conferência (Imóvel urbano / Imóvel rural). No rural não precisa de inscrição.
 - Valores fixos (podem ser trocados no `.env`): RURAL_ASSUNTO (Solicitação Depto da Receita), RURAL_DESCRICAO (Solicitação de guia de ITBI), RURAL_REQUERENTE_DOC (CNPJ do cartório), RURAL_CONTATO_NOME/TELEFONE/EMAIL/CELULAR.
 - Anexos: escritura e matrícula. Teste para antes de **Gravar**; o envio real segue as mesmas travas do urbano.
-- Campos achados pelo texto do rótulo (montados pelos prints); **ainda não rodou no portal real**.
+- Campos conferidos no portal real em 10/12/2026 (ids: #codigoEntidade, #idTipoProcesso, #aceitouInstrucoes, #descricao, #manterSigilo, #documento, #codigoPessoa, #nome, #enderecoAssuntoMesmoDoRequerente, #nomeContato, #telefoneContato, #emailContato, #celularContato, anexo igual ao ITBI, #gravar). reCAPTCHA é invisível (não pede clique). "Gravar" nunca foi clicado: a mensagem de sucesso ainda não foi vista.

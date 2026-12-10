@@ -1,5 +1,5 @@
 {
- "_leia_me": "Como achar cada campo no Portal do Contribuinte. Cada item tem várias tentativas, na ordem. 'conferido' = verificado no portal real em 10/12/2026 (ids do HTML); 'visto' = só nas capturas do guia; 'a_confirmar' = ainda não visto. ATENÇÃO: no portal os rótulos usam for=\"model\" (quebrado), então procurar pelo rótulo NÃO funciona: use os ids. Para trocar sem mexer no código, aponte PORTAL_SELETORES para uma cópia deste arquivo. Itens 'rural.*' (Protocolo › Abertura de Processos) foram montados pelos prints de 10/12/2026 e são achados pelo texto do rótulo ('xlabel'); ainda não rodaram no portal.",
+ "_leia_me": "Como achar cada campo no Portal do Contribuinte. Cada item tem várias tentativas, na ordem. 'conferido' = verificado no portal real em 10/12/2026 (ids do HTML); 'visto' = só nas capturas do guia; 'a_confirmar' = ainda não visto. ATENÇÃO: no portal os rótulos usam for=\"model\" (quebrado), então procurar pelo rótulo NÃO funciona: use os ids. Para trocar sem mexer no código, aponte PORTAL_SELETORES para uma cópia deste arquivo. Itens 'rural.*' (Protocolo › Abertura de Processos) conferidos no portal real em 10/12/2026 (ids do HTML; 'xlabel' fica de reserva). 'Gravar' nunca foi clicado: a mensagem de sucesso ainda não foi vista.",
  "rotas": {
   "login": "pcLogin/login",
   "declaracao": "itbi-online/declaracao",
@@ -63,7 +63,7 @@
    "certificado digital é obrigatório",
    "código de verificação"
   ],
-  "_obs": "o selo 'protegido por reCAPTCHA' (canto da tela) NÃO conta como desafio; só a janela de imagens/checkbox"
+  "_obs": "Abertura de Processos tem reCAPTCHA INVISÍVEL (size=invisible, conferido 10/12/2026): não pede clique. Só a janela de desafio (bframe visível) faz o robô parar."
  },
  "imovel.cadastro": {
   "status": "conferido",
@@ -417,8 +417,11 @@
  },
  "anexo.max_mb": 10,
  "rural.entidade": {
-  "status": "a_confirmar",
+  "status": "conferido",
   "tentativas": [
+   {
+    "css": "#codigoEntidade"
+   },
    {
     "xlabel": "Entidade",
     "tag": "select"
@@ -426,8 +429,11 @@
   ]
  },
  "rural.assunto": {
-  "status": "a_confirmar",
+  "status": "conferido",
   "tentativas": [
+   {
+    "css": "#idTipoProcesso"
+   },
    {
     "xlabel": "Assunto",
     "tag": "select"
@@ -435,8 +441,11 @@
   ]
  },
  "rural.aceito": {
-  "status": "a_confirmar",
+  "status": "conferido",
   "tentativas": [
+   {
+    "css": "#aceitouInstrucoes"
+   },
    {
     "xtext": "Li e aceito as instruções",
     "tag": "input"
@@ -447,8 +456,11 @@
   ]
  },
  "rural.descricao": {
-  "status": "a_confirmar",
+  "status": "conferido",
   "tentativas": [
+   {
+    "css": "#descricao"
+   },
    {
     "xlabel": "Descrição",
     "tag": "textarea"
@@ -456,8 +468,11 @@
   ]
  },
  "rural.sigilo": {
-  "status": "a_confirmar",
+  "status": "conferido",
   "tentativas": [
+   {
+    "css": "#manterSigilo"
+   },
    {
     "xlabel": "Manter sigilo?",
     "tag": "select"
@@ -465,8 +480,11 @@
   ]
  },
  "rural.requerente_doc": {
-  "status": "a_confirmar",
+  "status": "conferido",
   "tentativas": [
+   {
+    "css": "#documento"
+   },
    {
     "xlabel": "CPF/CNPJ",
     "tag": "input"
@@ -474,8 +492,11 @@
   ]
  },
  "rural.cadastro": {
-  "status": "a_confirmar",
+  "status": "conferido",
   "tentativas": [
+   {
+    "css": "#codigoPessoa"
+   },
    {
     "xlabel": "Cadastro",
     "tag": "select"
@@ -483,8 +504,11 @@
   ]
  },
  "rural.razao_social": {
-  "status": "a_confirmar",
+  "status": "conferido",
   "tentativas": [
+   {
+    "css": "#nome"
+   },
    {
     "xlabel": "Razão social",
     "tag": "input"
@@ -492,8 +516,11 @@
   ]
  },
  "rural.endereco_mesmo": {
-  "status": "a_confirmar",
+  "status": "conferido",
   "tentativas": [
+   {
+    "css": "#enderecoAssuntoMesmoDoRequerente"
+   },
    {
     "xtext": "O endereço do assunto é o mesmo do requerente",
     "tag": "input"
@@ -501,8 +528,11 @@
   ]
  },
  "rural.contato_nome": {
-  "status": "a_confirmar",
+  "status": "conferido",
   "tentativas": [
+   {
+    "css": "#nomeContato"
+   },
    {
     "xlabel": "Nome contato",
     "tag": "input"
@@ -510,8 +540,11 @@
   ]
  },
  "rural.contato_telefone": {
-  "status": "a_confirmar",
+  "status": "conferido",
   "tentativas": [
+   {
+    "css": "#telefoneContato"
+   },
    {
     "xlabel": "Telefone",
     "tag": "input"
@@ -519,8 +552,11 @@
   ]
  },
  "rural.contato_email": {
-  "status": "a_confirmar",
+  "status": "conferido",
   "tentativas": [
+   {
+    "css": "#emailContato"
+   },
    {
     "xlabel": "Email",
     "tag": "input"
@@ -528,8 +564,11 @@
   ]
  },
  "rural.contato_celular": {
-  "status": "a_confirmar",
+  "status": "conferido",
   "tentativas": [
+   {
+    "css": "#celularContato"
+   },
    {
     "xlabel": "Celular",
     "tag": "input"
@@ -537,8 +576,11 @@
   ]
  },
  "rural.gravar": {
-  "status": "a_confirmar",
+  "status": "conferido",
   "tentativas": [
+   {
+    "css": "#gravar"
+   },
    {
     "role": "button",
     "name": "Gravar",
