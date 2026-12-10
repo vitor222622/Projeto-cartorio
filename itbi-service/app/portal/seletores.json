@@ -1,8 +1,9 @@
 {
- "_leia_me": "Como achar cada campo no Portal do Contribuinte. Cada item tem várias tentativas, na ordem. 'conferido' = verificado no portal real em 10/12/2026 (ids do HTML); 'visto' = só nas capturas do guia; 'a_confirmar' = ainda não visto. ATENÇÃO: no portal os rótulos usam for=\"model\" (quebrado), então procurar pelo rótulo NÃO funciona: use os ids. Para trocar sem mexer no código, aponte PORTAL_SELETORES para uma cópia deste arquivo.",
+ "_leia_me": "Como achar cada campo no Portal do Contribuinte. Cada item tem várias tentativas, na ordem. 'conferido' = verificado no portal real em 10/12/2026 (ids do HTML); 'visto' = só nas capturas do guia; 'a_confirmar' = ainda não visto. ATENÇÃO: no portal os rótulos usam for=\"model\" (quebrado), então procurar pelo rótulo NÃO funciona: use os ids. Para trocar sem mexer no código, aponte PORTAL_SELETORES para uma cópia deste arquivo. Itens 'rural.*' (Protocolo › Abertura de Processos) foram montados pelos prints de 10/12/2026 e são achados pelo texto do rótulo ('xlabel'); ainda não rodaram no portal.",
  "rotas": {
   "login": "pcLogin/login",
-  "declaracao": "itbi-online/declaracao"
+  "declaracao": "itbi-online/declaracao",
+  "abertura_processo": "stpProcessos/abertura"
  },
  "login.usuario": {
   "status": "conferido",
@@ -52,16 +53,17 @@
  "desafio_humano": {
   "status": "regra",
   "css": [
-   "iframe[src*='recaptcha']",
-   "iframe[src*='hcaptcha']",
-   "[class*='captcha' i]",
-   "[id*='captcha' i]"
+   "iframe[src*='recaptcha'][src*='bframe']",
+   "iframe[title*='desafio' i]",
+   "iframe[title*='challenge' i]",
+   "iframe[src*='hcaptcha']"
   ],
   "textos": [
    "não sou um robô",
    "certificado digital é obrigatório",
    "código de verificação"
-  ]
+  ],
+  "_obs": "o selo 'protegido por reCAPTCHA' (canto da tela) NÃO conta como desafio; só a janela de imagens/checkbox"
  },
  "imovel.cadastro": {
   "status": "conferido",
@@ -413,5 +415,144 @@
   "regex": "Nome:\\s*(.+?)\\s*(?:Telefone:|Endereço:|$)",
   "_obs": "depois da lupa, o portal mostra Nome/Telefone/Endereço como TEXTO na janela"
  },
- "anexo.max_mb": 10
+ "anexo.max_mb": 10,
+ "rural.entidade": {
+  "status": "a_confirmar",
+  "tentativas": [
+   {
+    "xlabel": "Entidade",
+    "tag": "select"
+   }
+  ]
+ },
+ "rural.assunto": {
+  "status": "a_confirmar",
+  "tentativas": [
+   {
+    "xlabel": "Assunto",
+    "tag": "select"
+   }
+  ]
+ },
+ "rural.aceito": {
+  "status": "a_confirmar",
+  "tentativas": [
+   {
+    "xtext": "Li e aceito as instruções",
+    "tag": "input"
+   },
+   {
+    "css": "input[type=checkbox]"
+   }
+  ]
+ },
+ "rural.descricao": {
+  "status": "a_confirmar",
+  "tentativas": [
+   {
+    "xlabel": "Descrição",
+    "tag": "textarea"
+   }
+  ]
+ },
+ "rural.sigilo": {
+  "status": "a_confirmar",
+  "tentativas": [
+   {
+    "xlabel": "Manter sigilo?",
+    "tag": "select"
+   }
+  ]
+ },
+ "rural.requerente_doc": {
+  "status": "a_confirmar",
+  "tentativas": [
+   {
+    "xlabel": "CPF/CNPJ",
+    "tag": "input"
+   }
+  ]
+ },
+ "rural.cadastro": {
+  "status": "a_confirmar",
+  "tentativas": [
+   {
+    "xlabel": "Cadastro",
+    "tag": "select"
+   }
+  ]
+ },
+ "rural.razao_social": {
+  "status": "a_confirmar",
+  "tentativas": [
+   {
+    "xlabel": "Razão social",
+    "tag": "input"
+   }
+  ]
+ },
+ "rural.endereco_mesmo": {
+  "status": "a_confirmar",
+  "tentativas": [
+   {
+    "xtext": "O endereço do assunto é o mesmo do requerente",
+    "tag": "input"
+   }
+  ]
+ },
+ "rural.contato_nome": {
+  "status": "a_confirmar",
+  "tentativas": [
+   {
+    "xlabel": "Nome contato",
+    "tag": "input"
+   }
+  ]
+ },
+ "rural.contato_telefone": {
+  "status": "a_confirmar",
+  "tentativas": [
+   {
+    "xlabel": "Telefone",
+    "tag": "input"
+   }
+  ]
+ },
+ "rural.contato_email": {
+  "status": "a_confirmar",
+  "tentativas": [
+   {
+    "xlabel": "Email",
+    "tag": "input"
+   }
+  ]
+ },
+ "rural.contato_celular": {
+  "status": "a_confirmar",
+  "tentativas": [
+   {
+    "xlabel": "Celular",
+    "tag": "input"
+   }
+  ]
+ },
+ "rural.gravar": {
+  "status": "a_confirmar",
+  "tentativas": [
+   {
+    "role": "button",
+    "name": "Gravar",
+    "exact": true
+   }
+  ]
+ },
+ "rural.sucesso": {
+  "status": "a_confirmar",
+  "textos": [
+   "sucesso",
+   "processo gerado",
+   "protocolo",
+   "número do processo"
+  ]
+ }
 }

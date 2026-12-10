@@ -82,6 +82,12 @@ class ExecutorPortal:
             return escopo.get_by_role(t["role"], **kw)
         if "placeholder" in t:
             return escopo.get_by_placeholder(t["placeholder"], exact=t.get("exact", False))
+        if "xlabel" in t:      # rótulo exato e o 1º campo depois dele (o portal usa for="model", então get_by_label não serve)
+            return escopo.locator(f"xpath=//label[normalize-space(.)='{t['xlabel']}']/following::{t.get('tag', 'input')}[1]")
+        if "xtext" in t:       # caixa de marcar ao lado de um texto
+            x = t["xtext"]
+            return escopo.locator(f"xpath=//label[contains(normalize-space(.),'{x}')]//input[@type='checkbox'] | "
+                                  f"//*[contains(normalize-space(text()),'{x}')]/preceding::input[@type='checkbox'][1]")
         if "text" in t:
             return escopo.get_by_text(t["text"], exact=t.get("exact", False))
         return escopo.locator(t["css"])
@@ -157,10 +163,12 @@ class ExecutorPortal:
             return norm(lido) == norm(esperado)
         return True
 
-    def escolher(self, chave, opcao, escopo=None):
+    def escolher(self, chave, opcao, escopo=None, contem=False):
         el = self.achar(chave, escopo)
         opcoes = [o.strip() for o in el.locator("option").all_inner_texts()]
         alvo = next((o for o in opcoes if norm(o) == norm(opcao)), None)
+        if alvo is None and contem:     # ex.: "Solicitação Depto da Receita - Versão: 6" (a versão pode mudar)
+            alvo = next((o for o in opcoes if norm(opcao) in norm(o)), None)
         if alvo is None:
             self.foto("opcao_" + chave.replace(".", "_"))
             raise DivergenciaPortal(f"A opção '{opcao}' não existe em '{chave}'. Opções do portal: {', '.join(o for o in opcoes if o) or '(vazio)'}.")
@@ -385,8 +393,84 @@ class ExecutorPortal:
         self.etapa("confirmado", "Declaração confirmada no portal")
         return {"protocolo": m.group(1) if m else "", "mensagem": trecho}
 
+    # ───────── imóvel RURAL: Protocolo › Abertura de Processos ─────────
+    def executar_rural(self, anexos, enviar=False, ja_logado=False):
+        if not ja_logado:
+            self.login(cfg.PORTAL_USUARIO, cfg.PORTAL_SENHA)
+        self.etapa("abrir", "Imóvel RURAL: abrindo Protocolo › Abertura de Processos")
+        self.page.goto(_url(self.S["rotas"]["abertura_processo"]), wait_until="domcontentloaded", timeout=self.t)
+        self.checar_desafio()
+        if self.S["rotas"]["login"] in self.page.url:
+            raise ErroPortal("O portal voltou para a tela de login (sessão expirou).")
+        self.etapa("processo", "Preenchendo assunto e descrição")
+        ent = self.achar("rural.entidade", espera_ms=4000, obrigatorio=False)
+        if ent is not None:
+            self.escolher("rural.entidade", "Município de Toledo", contem=True)
+        self.escolher("rural.assunto", cfg.RURAL_ASSUNTO, contem=True)
+        self.page.wait_for_timeout(800)           # as instruções aparecem depois de escolher o assunto
+        self.marcar("rural.aceito", True)
+        self.preencher("rural.descricao", cfg.RURAL_DESCRICAO, conferir="texto")
+        self.etapa("requerente", "Preenchendo o requerente (cartório)")
+        sig = self.achar("rural.sigilo", espera_ms=2000, obrigatorio=False)
+        if sig is not None:
+            self.escolher("rural.sigilo", "Não")
+        self.preencher("rural.requerente_doc", cfg.RURAL_REQUERENTE_DOC)
+        self.page.keyboard.press("Tab")           # o portal busca o cadastro ao sair do campo
+        razao = ""
+        limite = time.time() + self.t / 1000
+        while time.time() < limite:
+            self.page.wait_for_timeout(500)
+            el = self.achar("rural.razao_social", espera_ms=500, obrigatorio=False)
+            razao = el.input_value().strip() if el is not None else ""
+            if razao:
+                break
+        if "TABELION" not in norm(razao).upper():   # o portal escreve "TABELIONADO"
+            self.foto("requerente_nao_carregou")
+            raise DivergenciaPortal(f"O portal não trouxe o cadastro do cartório para o CNPJ {cfg.RURAL_REQUERENTE_DOC} (razão social: '{razao or 'vazio'}').")
+        self.marcar("rural.endereco_mesmo", True)
+        self.etapa("contato", "Preenchendo os dados de contato")
+        self.preencher("rural.contato_nome", cfg.RURAL_CONTATO_NOME, conferir="texto")
+        self.preencher("rural.contato_telefone", cfg.RURAL_CONTATO_TELEFONE)
+        self.preencher("rural.contato_email", cfg.RURAL_CONTATO_EMAIL, conferir="texto")
+        self.preencher("rural.contato_celular", cfg.RURAL_CONTATO_CELULAR)
+        self.foto("rural_preenchido")
+        for caminho, descricao in anexos:
+            self.anexar(caminho, descricao)
+        self.foto("pronto_para_gravar")
+        res = {"rural": True, "enviado": False}
+        if enviar:
+            self.etapa("confirmando", "Clicando em Gravar (abertura definitiva do processo)")
+            antes = norm(self.texto_tela())
+            self.achar("rural.gravar").click()
+            sucesso = [norm(t) for t in self.S["rural.sucesso"]["textos"]]
+            limite = time.time() + max(self.t, 60000) / 1000
+            tela, achou = "", None
+            while time.time() < limite:
+                self.page.wait_for_timeout(700)
+                self.checar_desafio()
+                tela = self.texto_tela()
+                achou = next((t for t in sucesso if norm(tela).count(t) > antes.count(t)), None)
+                if achou:
+                    break
+            else:
+                self.foto("gravar_sem_resposta")
+                raise ErroPortal("Sem resposta clara depois de Gravar.")   # o worker trata como VERIFICAR_MANUALMENTE
+            self.foto("processo_gravado")
+            plana = re.sub(r"\s+", " ", tela)
+            i = norm(plana).find(achou)
+            trecho = plana[max(0, i - 150): i + 200]
+            m = re.search(r"(\d{1,7}\s*/\s*\d{4}|\d{5,})", trecho)
+            res.update({"protocolo": m.group(1) if m else "", "mensagem": trecho, "enviado": True})
+            self.etapa("confirmado", "Processo aberto no portal")
+        else:
+            self.etapa("teste_concluido", "MODO TESTE (rural): processo preenchido e anexado; 'Gravar' NÃO foi clicado.")
+        res["relatorio"] = self.relatorio
+        return res
+
     # ───────── roteiro completo de UMA declaração ─────────
     def executar(self, decl, anexos, vendedores_esperados, enviar=False, ja_logado=False):
+        if eh_rural(decl):
+            return self.executar_rural(anexos, enviar=enviar, ja_logado=ja_logado)
         if not ja_logado:
             self.login(cfg.PORTAL_USUARIO, cfg.PORTAL_SENHA)
         self.abrir_declaracao()
@@ -408,8 +492,20 @@ class ExecutorPortal:
         return res
 
 
+def eh_rural(decl):
+    return norm((decl.get("imovel") or {}).get("cadastro") or "") == norm("Imóvel rural")
+
+
 def roteiro_simulado(decl, anexos, enviar):
     """MODO_PORTAL=simulacao: não abre navegador; mostra o que seria feito (útil sem credenciais)."""
+    if eh_rural(decl):
+        passos = ["Entrar no portal com o login do cartório", "Abrir Protocolo › Abertura de Processos",
+                  f"Assunto = {cfg.RURAL_ASSUNTO}; marcar 'Li e aceito'; Descrição = {cfg.RURAL_DESCRICAO}",
+                  f"Requerente = cartório ({cfg.RURAL_REQUERENTE_DOC}); endereço do assunto = mesmo do requerente",
+                  f"Contato = {cfg.RURAL_CONTATO_NOME}; {cfg.RURAL_CONTATO_TELEFONE}; {cfg.RURAL_CONTATO_EMAIL}; {cfg.RURAL_CONTATO_CELULAR}"]
+        passos += [f"Anexar: {d}" for _, d in anexos]
+        passos.append("Clicar em Gravar" if enviar else "PARAR antes de 'Gravar' (teste)")
+        return {"simulacao": True, "rural": True, "enviado": False, "relatorio": [{"etapa": "simulacao", "mensagem": p} for p in passos]}
     passos = ["Entrar no portal com o login do cartório", "Abrir ITBI Online › Declaração",
               f"Cadastro do imóvel = {decl['imovel'].get('cadastro')}; Tipo de pesquisa = Nº Inscrição; Inscrição = {decl['imovel']['inscricao']}; Pesquisar"]
     passos += [f"Adicionar comprador {c['nome']} ({c['documento']}) — {c['percentual']}%{' — principal' if c.get('principal') else ''}" for c in decl["compradores"]]

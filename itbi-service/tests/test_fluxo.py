@@ -242,3 +242,28 @@ def test_anexo_extra_dispensa_confirmacao(cli):
     d = _executar_teste(cli, pid)
     assert d["processo"]["estado"] == "AGUARDANDO_CONFIRMACAO"
     assert sum("Anexando" in e["mensagem"] for e in d["eventos"]) == 3
+
+
+def test_imovel_rural_vai_por_abertura_de_processo(cli, ambiente, monkeypatch):
+    def rural(d):
+        d["declaracoes"][0]["imovel"]["cadastro"] = "Imóvel rural"
+        d["declaracoes"][0]["imovel"]["inscricao"] = ""
+        d["declaracoes"][0]["compradores"][0]["principal"] = False
+    pid = abrir(cli)
+    r = conferir(cli, pid, rural)
+    assert r.json["processo"]["estado"] == "VALIDADO", r.json["processo"]["validacao"]
+    cli.post(f"/processos/{pid}/executar", json={"modo": "teste"}, headers=EDITOR)
+    rodar_fila()
+    d = detalhe(cli, pid)
+    assert d["processo"]["estado"] == "AGUARDANDO_CONFIRMACAO", d["eventos"][-1]
+    msgs = " ".join(e["mensagem"] for e in d["eventos"])
+    assert "Abertura de Processos" in msgs and "'Gravar' NÃO foi clicado" in msgs
+    assert any("pronto_para_gravar" in e for e in d["evidencias"])
+    from app.config import cfg
+    monkeypatch.setenv("AUTO_SUBMIT", "true")
+    cfg.recarregar()
+    cli.post(f"/processos/{pid}/executar", json={"modo": "real", "confirmacao": "ENVIAR"}, headers=ADMIN)
+    rodar_fila()
+    d = detalhe(cli, pid)
+    assert d["processo"]["estado"] == "ENVIADO", d["eventos"][-1]
+    assert d["processo"]["resultado"]["declaracoes"][0]["protocolo"] == "15432/2026"

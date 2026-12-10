@@ -97,3 +97,10 @@ Login, pesquisa do imóvel, janela do comprador, dados da transação, anexos e 
 2. Qual data o portal quer em "Data da transação" (o sistema usa a do começo da escritura).
 3. Anexos exigidos de verdade (o portal lista comprovante de endereço, RG e CPF do comprador).
 4. Se a prefeitura/Equiplano permite uso de robô no portal.
+
+## Imóvel RURAL (10/12/2026)
+- Urbano: ITBI Online › Declaração. **Rural: Protocolo › Abertura de Processos** (`#/stpProcessos/abertura`).
+- O robô escolhe o caminho pelo campo "Cadastro do imóvel" da conferência (Imóvel urbano / Imóvel rural). No rural não precisa de inscrição.
+- Valores fixos (podem ser trocados no `.env`): RURAL_ASSUNTO (Solicitação Depto da Receita), RURAL_DESCRICAO (Solicitação de guia de ITBI), RURAL_REQUERENTE_DOC (CNPJ do cartório), RURAL_CONTATO_NOME/TELEFONE/EMAIL/CELULAR.
+- Anexos: escritura e matrícula. Teste para antes de **Gravar**; o envio real segue as mesmas travas do urbano.
+- Campos achados pelo texto do rótulo (montados pelos prints); **ainda não rodou no portal real**.

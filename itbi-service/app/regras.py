@@ -81,7 +81,10 @@ def validar(dados: dict, extraido: dict = None, docs: list = None, hoje: date = 
     for i, d in enumerate(decls):
         p = f"declaracoes.{i}"
         im, tr = d.get("imovel") or {}, d.get("transacao") or {}
-        if not so_digitos(im.get("inscricao")):
+        rural = (im.get("cadastro") or "") == "Imóvel rural"
+        if rural:
+            r.aviso(f"{p}.imovel.cadastro", "Imóvel RURAL: vai por Protocolo › Abertura de Processos (com escritura e matrícula), não pela declaração do ITBI Online.")
+        elif not so_digitos(im.get("inscricao")):
             r.erro(f"{p}.imovel.inscricao", "Informe a inscrição municipal (é por ela que o portal pesquisa o imóvel).")
         if not im.get("cadastro"):
             r.erro(f"{p}.imovel.cadastro", "Informe o 'Cadastro do imóvel' (ex.: Imóvel urbano).")
@@ -122,7 +125,7 @@ def validar(dados: dict, extraido: dict = None, docs: list = None, hoje: date = 
                                        f"({'fração transmitida do imóvel' if SIGNIFICADO_PERCENTUAL == 'imovel' else 'total da transação'}).")
         if fr < 100:
             r.aviso(f"{p}.fracao_transmitida", f"Venda parcial: transmite {fr.normalize():f}% do imóvel. Confira no portal o campo 'venda parcial' e o significado de '% de compra'.")
-        if comps and principais != 1:
+        if comps and principais != 1 and not rural:
             r.erro(f"{p}.compradores", "Marque exatamente UM comprador como 'principal responsável' (o sistema não escolhe sozinho).")
         # transação
         dt = parse_data_br(tr.get("data"))
@@ -216,6 +219,8 @@ def chave_declaracao(decl: dict, tipo: str) -> str:
         "c": sorted((so_digitos(c.get("documento")), str(_dec(c.get("percentual")))) for c in decl.get("compradores") or []),
         "d": (decl.get("transacao") or {}).get("data"), "v": str(_dec((decl.get("transacao") or {}).get("valor"))),
     }
+    if (decl.get("imovel") or {}).get("cadastro") == "Imóvel rural":   # rural não tem inscrição: usa a matrícula
+        base["m"] = so_digitos(decl["imovel"].get("matricula"))
     return hashlib.sha256(json.dumps(base, sort_keys=True).encode()).hexdigest()[:40]
 
 

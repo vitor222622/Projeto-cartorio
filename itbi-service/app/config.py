@@ -65,6 +65,15 @@ class Config:
         self.PORTAL_TIMEOUT_MS = _int("PORTAL_TIMEOUT_MS", 30000)
         self.PORTAL_HEADLESS = _bool("PORTAL_HEADLESS", True)
 
+        # ── imóvel RURAL: Protocolo › Abertura de Processos (valores fixos do cartório; mude no .env se precisar) ──
+        self.RURAL_ASSUNTO = e.get("RURAL_ASSUNTO", "Solicitação Depto da Receita")
+        self.RURAL_DESCRICAO = e.get("RURAL_DESCRICAO", "Solicitação de guia de ITBI")
+        self.RURAL_REQUERENTE_DOC = e.get("RURAL_REQUERENTE_DOC", "78.115.458/0001-83")
+        self.RURAL_CONTATO_NOME = e.get("RURAL_CONTATO_NOME", "1 Tabelionato de Notas")
+        self.RURAL_CONTATO_TELEFONE = e.get("RURAL_CONTATO_TELEFONE", "(45) 3 2521-902")
+        self.RURAL_CONTATO_EMAIL = e.get("RURAL_CONTATO_EMAIL", "1notastoledo@gmail.com")
+        self.RURAL_CONTATO_CELULAR = e.get("RURAL_CONTATO_CELULAR", "(45) 9 8415-1405")
+
         # ── política de envio (o padrão é SEGURO: nada é transmitido de verdade) ──
         self.AUTO_SUBMIT = _bool("AUTO_SUBMIT", False)          # sem isto, "Confirmar Declaração" NUNCA é clicado
         self.PERMUTA_ENVIO_LIBERADO = _bool("PERMUTA_ENVIO_LIBERADO", False)   # permuta real fica travada até a regra ser confirmada

@@ -23,6 +23,7 @@ function el(html) { const d = document.createElement('div'); d.innerHTML = html;
 function rota() {
   const r = location.hash.replace('#/', '');
   if (r.startsWith('itbi-online/declaracao')) return logado ? declaracao() : (location.hash = '#/pcLogin/login');
+  if (r.startsWith('stpProcessos/abertura')) return logado ? abertura() : (location.hash = '#/pcLogin/login');
   return login();
 }
 function login() {
@@ -103,6 +104,34 @@ function modalAnexo() {
   m.querySelector('#descricao-anexo-lib').addEventListener('input', atual);
   m.querySelector('#modal-envio-arquivo-fechar').onclick = () => m.remove();
   m.querySelector('#modal-envio-arquivo-confirmar').onclick = () => { anexos.push(m.dataset.nome); $('#anx').append(el(`<span class="pdf">PDF ${m.dataset.nome}</span>`)); m.remove(); };
+}
+// Protocolo › Abertura de Processos (imóvel rural) — rótulos copiados dos prints de 10/12/2026
+function abertura() {
+  anexos = [];
+  app.innerHTML = `<h3>Abertura de Processos</h3>
+   <label for="model">Entidade</label><select><option>Município de Toledo</option></select>
+   <label for="model">Assunto</label><select id="ass"><option></option><option>Solicitação Depto da Receita - Versão: 6</option><option>Outro assunto - Versão: 1</option></select>
+   <div id="instr" class="hide"><label for="model">Instruções</label><p>Descreva a solicitação e informe os dados completos do solicitante</p>
+   <input type="checkbox" id="aceite"> <span>Li e aceito as instruções do processo</span></div>
+   <label for="model">Descrição</label><textarea></textarea>
+   <h3>Dados do requerente</h3><label for="model">Manter sigilo?</label><select><option>Não</option><option>Sim</option></select>
+   <label for="model">CPF/CNPJ</label><input id="reqdoc"><label for="model">Cadastro</label><select id="cad"></select>
+   <label for="model">Razão social</label><input id="razao" disabled>
+   <input type="checkbox" id="mesmo"> <span>O endereço do assunto é o mesmo do requerente</span>
+   <h3>Dados para contato</h3><label for="model">Nome contato</label><input><label for="model">Telefone</label><input>
+   <label for="model">Email</label><input><label for="model">Celular</label><input>
+   <h3>Anexos</h3><div id="anx"></div><img id="adicionar-arquivo" alt="Adicionar arquivo" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="40" height="40" style="background:#3a3">
+   <button class="btn">Limpar</button> <button class="btn" id="gravar">Gravar</button>
+   <div class="grecaptcha-badge" style="position:fixed;right:0;bottom:20px;width:60px;height:60px;background:#eee">reCAPTCHA</div>`;
+  $('#ass').onchange = () => $('#instr').classList.toggle('hide', !$('#ass').value);
+  $('#reqdoc').addEventListener('blur', () => setTimeout(() => { if ($('#reqdoc').value.replace(/\D/g, '') === '78115458000183') {
+    $('#cad').innerHTML = '<option>Pessoa:91588 - 1. TABELIONADO DE NOTAS DA COMARCA DE TOLEDO</option>'; $('#razao').value = '1. TABELIONADO DE NOTAS DA COMARCA DE TOLEDO'; } }, 300));
+  $('#adicionar-arquivo').onclick = modalAnexo;
+  $('#gravar').onclick = () => {
+    if (!$('#aceite').checked || !anexos.length) return alert('faltou');
+    if (Q.get('falha_confirmar')) return;
+    app.innerHTML = '<div class="alert">Processo gerado com sucesso! Número do processo: 15432/2026</div>';
+  };
 }
 window.addEventListener('hashchange', rota); rota();
 </script></body></html>
