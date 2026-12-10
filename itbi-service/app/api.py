@@ -219,6 +219,12 @@ def criar_app():
         dados = a.read()
         with db.transacao() as con:
             p = processo_ou_404(con, pid)
+            if tipo == "guia":   # guia de pagamento: só depois do envio (fica guardada junto do processo)
+                if p["estado"] != db.ENVIADO:
+                    raise Falha("estado", "A guia de pagamento só pode ser anexada depois que a declaração foi enviada.", 409)
+                armazenamento.salvar_documento(con, pid, "guia", a.filename, dados, g.u["usuario"], "Guia de pagamento do ITBI")
+                db.registrar(con, pid, g.u["usuario"], None, None, f"Guia de pagamento anexada ({armazenamento.nome_seguro(a.filename)}).")
+                return jsonify(ok=True, processo=db.obter(con, pid), documentos=db.documentos(con, pid))
             if p["estado"] in db.ENCERRADOS or p["estado"] in (db.EXECUTANDO, db.PRONTO_PARA_EXECUTAR, db.VERIFICAR_MANUALMENTE):
                 raise Falha("estado", "Não dá para mudar documentos agora.", 409)
             armazenamento.salvar_documento(con, pid, tipo, a.filename, dados, g.u["usuario"], request.form.get("descricao", ""))

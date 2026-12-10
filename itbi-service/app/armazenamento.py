@@ -8,7 +8,7 @@ from . import db
 from .config import cfg
 from .seguranca import cifrar, decifrar, sha256
 
-TIPOS_DOC = {"matricula": "Matrícula", "escritura": "Escritura", "anexo": "Anexo adicional"}
+TIPOS_DOC = {"matricula": "Matrícula", "escritura": "Escritura", "anexo": "Anexo adicional", "guia": "Guia de pagamento do ITBI"}
 
 
 class ArquivoInvalido(Exception):

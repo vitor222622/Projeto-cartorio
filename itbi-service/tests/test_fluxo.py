@@ -270,3 +270,11 @@ def test_imovel_rural_vai_por_abertura_de_processo(cli, ambiente, monkeypatch):
     d = detalhe(cli, pid)
     assert d["processo"]["estado"] == "ENVIADO", d["eventos"][-1]
     assert d["processo"]["resultado"]["declaracoes"][0]["protocolo"] == "15432/2026"
+    # guia de pagamento: só depois do envio
+    r = cli.post(f"/processos/{pid}/documentos", data={"arquivo": (open(F + "matricula_45678.pdf", "rb"), "guia.pdf"), "tipo": "guia"},
+                 headers=EDITOR, content_type="multipart/form-data")
+    assert r.status_code == 200 and any(doc["tipo"] == "guia" for doc in r.json["documentos"])
+    pid2 = abrir(cli)
+    r = cli.post(f"/processos/{pid2}/documentos", data={"arquivo": (open(F + "matricula_45678.pdf", "rb"), "guia.pdf"), "tipo": "guia"},
+                 headers=EDITOR, content_type="multipart/form-data")
+    assert r.status_code == 409

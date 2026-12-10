@@ -19,3 +19,8 @@ NAVEGADOR INVISIVEL (para apresentacao)
 CERTIFICADO DIGITAL
 - Se o portal pedir "Selecione um certificado", o robo escolhe sozinho o certificado da pessoa escrita em
   itbi-service\certificado_nome.txt (se ele existir neste computador). Se nao existir, segue com usuario e senha.
+
+SEM A JANELA PRETA
+- iniciar_escondido.vbs: abre o robo sem a janela preta.
+- iniciar_com_o_windows.bat: faz o robo abrir sozinho (escondido) quando o computador liga.
+- parar_robo.bat: para o robo. Para ver mensagens de erro, use o iniciar.bat (com a janela).

@@ -157,12 +157,24 @@
     if (EM_ANDAMENTO.includes(p.estado)) timer = setTimeout(() => telaProcesso(id), ATUALIZAR_MS);
   }
 
+  function guiaBotao(p) {                                     // depois do envio: guardar a guia de pagamento (PDF) no processo
+    if (!podeEscrever()) return null;
+    const arq = h('input', { type: 'file', accept: 'application/pdf', class: 'hidden' });
+    arq.addEventListener('change', async () => {
+      if (!arq.files[0]) return;
+      const fd = new FormData(); fd.append('arquivo', arq.files[0]); fd.append('tipo', 'guia');
+      try { await api('/processos/' + p.id + '/documentos', { method: 'POST', body: fd }); toast('Guia de pagamento anexada.'); painel.corpo.dataset.estado = ''; telaProcesso(p.id); } catch (e) { toast(e.message, true); }
+    });
+    return h('div', {}, h('button', { class: 'btn small', type: 'button', text: '＋ Anexar guia de pagamento (PDF)', onclick: () => arq.click() }), arq);
+  }
+
   function resultadoBox(p) {
     const res = p.resultado || {};
     if (p.estado === 'ENVIADO') {
       const protos = (res.declaracoes || []).map(d => d.protocolo).filter(Boolean).concat(res.protocolo_manual ? [res.protocolo_manual] : []);
       return h('div', { class: 'cred' }, h('b', { text: 'Declaração enviada à prefeitura.' }),
         protos.map(n => h('div', {}, 'Protocolo: ', h('code', { text: n }), ' ', h('button', { class: 'btn small', type: 'button', text: 'Copiar', onclick: () => navigator.clipboard.writeText(n).then(() => toast('Copiado: ' + n)) }))),
+        guiaBotao(p),
         h('p', { class: 'dica', text: res.ficha_atualizada ? 'O robô já colocou o protocolo na ficha ' + (p.ficha || '') + ' (coluna PROTOCOLO): o prazo do ITBI começou a contar.'
           : 'Coloque o protocolo na ficha da escritura (coluna PROTOCOLO) para o prazo do ITBI começar a contar. Veja o motivo no histórico.' }));
     }
@@ -289,7 +301,7 @@
       const fd = new FormData(); fd.append('arquivo', arq.files[0]); fd.append('tipo', 'anexo'); fd.append('descricao', arq.files[0].name.replace(/\.pdf$/i, ''));
       try { await api('/processos/' + p.id + '/documentos', { method: 'POST', body: fd }); toast('Anexo adicionado.'); painel.corpo.dataset.estado = ''; telaProcesso(p.id); } catch (e) { toast(e.message, true); }
     });
-    const nomes = { escritura: 'Escritura', matricula: 'Matrícula', anexo: 'Anexo' };
+    const nomes = { escritura: 'Escritura', matricula: 'Matrícula', anexo: 'Anexo', guia: 'Guia de pagamento' };
     return h('details', { class: 'hist' }, h('summary', { text: 'Documentos (' + r.documentos.length + ')' }),
       h('div', { class: 'hist-corpo' }, h('ul', { class: 'hist-lista' }, r.documentos.map(d => h('li', {},
         h('b', { text: nomes[d.tipo] || d.tipo }), ' — ', d.nome, ' · ', Math.round(d.tamanho / 1024) + ' KB', d.paginas ? ' · ' + d.paginas + ' pág.' : '', d.ocr ? ' · lido por OCR' : '', ' ',
