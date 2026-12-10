@@ -7,12 +7,19 @@ echo  ===  Instalando o robô do ITBI neste computador  ===
 echo  (pode levar 5 a 15 minutos na primeira vez; deixe a janela aberta)
 echo.
 
-where python >nul 2>nul
-if errorlevel 1 (
+set "PY="
+set "PYDIR=%LOCALAPPDATA%\Programs\Python\Python312"
+if exist "%PYDIR%\python.exe" set "PY=%PYDIR%\python.exe"
+if not defined PY ( py -3 -c "import sys" >nul 2>nul && set "PY=py -3" )
+if not defined PY ( python -c "import sys" >nul 2>nul && set "PY=python" )
+if not defined PY (
   echo [1/5] Instalando o Python...
-  winget install -e --id Python.Python.3.12 --accept-package-agreements --accept-source-agreements
+  winget install -e --id Python.Python.3.12 --scope user --accept-package-agreements --accept-source-agreements
+  if exist "%PYDIR%\python.exe" set "PY=%PYDIR%\python.exe"
+)
+if not defined PY (
   echo.
-  echo  Python instalado. FECHE esta janela e rode o instalar.bat de novo.
+  echo  Nao achei o Python. FECHE esta janela e rode o instalar.bat de novo.
   pause
   exit /b
 )
@@ -30,7 +37,7 @@ if not exist "%LOCALAPPDATA%\ITBI\tessdata" mkdir "%LOCALAPPDATA%\ITBI\tessdata"
 powershell -NoProfile -Command "foreach($l in 'por','osd'){ $d=$env:LOCALAPPDATA+'\ITBI\tessdata\'+$l+'.traineddata'; if(-not (Test-Path $d)){ Invoke-WebRequest -UseBasicParsing ('https://github.com/tesseract-ocr/tessdata_fast/raw/main/'+$l+'.traineddata') -OutFile $d } }"
 
 echo [4/5] Instalando as bibliotecas do robô...
-if not exist .venv python -m venv .venv
+if not exist .venv %PY% -m venv .venv
 call .venv\Scripts\activate.bat
 python -m pip install --upgrade pip >nul
 pip install -r requirements.txt
