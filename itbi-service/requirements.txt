@@ -5,9 +5,9 @@ requests==2.34.2
 cryptography==50.0.1
 pdfplumber==0.11.10
 pytesseract==0.3.13
-pillow==13.0.0.post1
+pillow>=11,<14
 playwright==1.63.0
 # só para os testes:
-pytest==9.1.1
-reportlab==5.0.1
-img2pdf==0.6.3
+pytest==9.1.1 ; platform_system != "Windows"
+reportlab==5.0.1 ; platform_system != "Windows"
+img2pdf==0.6.3 ; platform_system != "Windows"
