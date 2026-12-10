@@ -137,7 +137,8 @@ def tarefa_executar(job):
             return
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
-            nav = pw.chromium.launch(headless=cfg.PORTAL_HEADLESS)
+            from .portal.automacao import abrir_navegador
+            nav = abrir_navegador(pw, cfg.PORTAL_HEADLESS)
             ctx = nav.new_context(viewport={"width": 1400, "height": 1000}, locale="pt-BR")   # sessão isolada por processo
             page = ctx.new_page()
             logado = False

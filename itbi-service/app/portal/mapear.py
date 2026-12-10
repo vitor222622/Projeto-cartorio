@@ -48,7 +48,8 @@ def main():
     mapa = {}
     S = carregar_seletores()
     with sync_playwright() as p:
-        b = p.chromium.launch(headless=not a.visivel)
+        from .automacao import abrir_navegador
+        b = abrir_navegador(p, not a.visivel)
         pg = b.new_page(viewport={"width": 1400, "height": 1000})
         ex = ExecutorPortal(pg, S, evidencia=lambda n, png: (out / n).write_bytes(png))
         ex.login(cfg.PORTAL_USUARIO, cfg.PORTAL_SENHA)

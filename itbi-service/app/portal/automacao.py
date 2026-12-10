@@ -418,3 +418,15 @@ def roteiro_simulado(decl, anexos, enviar):
     passos += [f"Anexar: {d}" for _, d in anexos]
     passos.append("Clicar em Confirmar Declaração" if enviar else "PARAR antes de 'Confirmar Declaração' (teste)")
     return {"simulacao": True, "enviado": False, "relatorio": [{"etapa": "simulacao", "mensagem": p} for p in passos]}
+
+
+def abrir_navegador(pw, headless):
+    """Abre o Chromium do Playwright; se ele não foi baixado (rede bloqueada),
+    usa o Google Chrome ou o Edge já instalados no computador."""
+    erro = None
+    for canal in (None, "chrome", "msedge"):
+        try:
+            return pw.chromium.launch(headless=headless, channel=canal) if canal else pw.chromium.launch(headless=headless)
+        except Exception as e:  # executável ausente
+            erro = e
+    raise erro
