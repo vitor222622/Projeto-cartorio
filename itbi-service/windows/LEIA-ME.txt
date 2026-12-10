@@ -10,3 +10,12 @@ ROBÔ DO ITBI — COMPUTADOR DO CARTÓRIO
 (Opcional) iniciar_com_o_windows.bat: o robô abre sozinho quando o computador ligar.
 
 Começa em MODO TESTE: preenche o portal e para antes de "Confirmar Declaração".
+
+NAVEGADOR INVISIVEL (para apresentacao)
+- navegador_invisivel_ligar.bat: o robo trabalha sem abrir o Chrome na tela.
+- navegador_invisivel_desligar.bat: volta a mostrar o Chrome (uso do dia a dia).
+- Nao precisa reiniciar o robo; vale para o proximo processo. Os prints continuam no site.
+
+CERTIFICADO DIGITAL
+- Se o portal pedir "Selecione um certificado", o robo escolhe sozinho o certificado da pessoa escrita em
+  itbi-service\certificado_nome.txt (se ele existir neste computador). Se nao existir, segue com usuario e senha.

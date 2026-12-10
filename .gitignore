@@ -12,3 +12,5 @@ itbi-service/tests/fixtures/
 itbi-service/tessdata/
 itbi-service/.venv/
 *.reg
+certificado_nome.txt
+navegador_invisivel.ligado

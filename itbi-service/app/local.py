@@ -37,6 +37,10 @@ def main():
         sys.exit(1)
     if not (cfg.PORTAL_USUARIO and cfg.PORTAL_SENHA):
         print("Aviso: PORTAL_USUARIO/PORTAL_SENHA vazios no .env: a leitura dos documentos funciona, o portal não.")
+    from .certificado import configurar
+    msg = configurar()
+    if msg:
+        print(msg)
     from .api import criar_app
     app = criar_app()
     porta = int(os.environ.get("PORTA", "8950"))

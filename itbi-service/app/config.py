@@ -64,6 +64,8 @@ class Config:
         self.PORTAL_SELETORES = e.get("PORTAL_SELETORES", "")   # caminho de um JSON que substitui app/portal/seletores.json
         self.PORTAL_TIMEOUT_MS = _int("PORTAL_TIMEOUT_MS", 30000)
         self.PORTAL_HEADLESS = _bool("PORTAL_HEADLESS", True)
+        # liga/desliga sem reiniciar: o arquivo navegador_invisivel.ligado (criado pelos .bat da pasta windows)
+        self.ARQ_INVISIVEL = Path(__file__).resolve().parents[1] / "navegador_invisivel.ligado"
 
         # ── imóvel RURAL: Protocolo › Abertura de Processos (valores fixos do cartório; mude no .env se precisar) ──
         self.RURAL_ASSUNTO = e.get("RURAL_ASSUNTO", "Solicitação Depto da Receita")
