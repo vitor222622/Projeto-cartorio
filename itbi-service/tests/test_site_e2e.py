@@ -73,7 +73,7 @@ def test_tela_completa_teste_no_portal(servidor):
         expect(pg.locator(".itbi-val li.v-erro").first).to_be_visible()          # alíquota/principal ainda pendentes
         conf = pg.locator(".itbi-conf")
         conf.locator("input[type=radio]").first.check()
-        conf.get_by_placeholder("copie o texto da opção do portal").fill("2% - Transmissões em geral")
+        assert conf.locator("select").nth(2).input_value() == "Normal"     # sugerido (escritura sem financiamento)
         conf.get_by_placeholder("Ex: Lavrado/Cartório").fill("Lavrado/Cartório")
         conf.get_by_text("Confirmo que os anexos exigidos").click()
         pg.screenshot(path="/tmp/itbi_conferencia.png", full_page=True)

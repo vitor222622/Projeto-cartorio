@@ -18,6 +18,9 @@ from .extracao.util import documento_valido, nomes_iguais, parse_data_br, so_dig
 
 TIPOS_SUPORTADOS = {"compra_venda": "Compra e venda", "permuta": "Permuta"}
 CADASTROS_CONHECIDOS = {"Imóvel urbano", "Imóvel rural"}
+ALIQUOTAS_PORTAL = ["Normal", "Financiado", "Normal e Financiado"]   # opções reais do campo "Aliquota" (conferido em 10/12/2026)
+ALIQUOTAS_SUPORTADAS = {"Normal"}    # os campos de valor financiado ainda não foram vistos no portal
+MAX_ANEXO_MB = 10                    # limite do portal por anexo
 # Significado do campo "% de compra" no portal. Padrão: % do IMÓVEL (soma = fração transmitida).
 # Mude para "transacao" (soma = 100) se a prefeitura confirmar que o campo é % da parte negociada.
 SIGNIFICADO_PERCENTUAL = "imovel"
@@ -130,8 +133,13 @@ def validar(dados: dict, extraido: dict = None, docs: list = None, hoje: date = 
         val = _dec(tr.get("valor"))
         if val is None or val <= 0:
             r.erro(f"{p}.transacao.valor", "Informe o valor da transação.")
-        if not (tr.get("aliquota") or "").strip():
-            r.erro(f"{p}.transacao.aliquota", "Escolha a alíquota EXATAMENTE como aparece na lista do portal. O sistema não escolhe alíquota.")
+        aliq = (tr.get("aliquota") or "").strip()
+        if not aliq:
+            r.erro(f"{p}.transacao.aliquota", "Escolha a alíquota (no portal: Normal, Financiado ou Normal e Financiado).")
+        elif aliq not in ALIQUOTAS_PORTAL:
+            r.erro(f"{p}.transacao.aliquota", f"'{aliq}' não é uma opção do portal (Normal, Financiado ou Normal e Financiado).")
+        elif aliq not in ALIQUOTAS_SUPORTADAS:
+            r.erro(f"{p}.transacao.aliquota", f"'{aliq}' ainda não é preenchido pelo robô (os campos do valor financiado não foram mapeados). Faça esta declaração manualmente.")
         if not (tr.get("tipo_instrumento") or "").strip():
             r.aviso(f"{p}.transacao.tipo_instrumento", "Tipo de instrumento vazio (no portal o exemplo é 'Lavrado/Cartório').")
 
@@ -140,6 +148,9 @@ def validar(dados: dict, extraido: dict = None, docs: list = None, hoje: date = 
     for t, nome in (("escritura", "a escritura"), ("matricula", "a matrícula")):
         if t not in tipos:
             r.erro("anexos", f"Falta anexar {nome}.")
+    for x in docs:
+        if (x.get("tamanho") or 0) > MAX_ANEXO_MB * 1024 * 1024:
+            r.erro("anexos", f"O arquivo {x.get('nome') or x.get('tipo')} tem mais de {MAX_ANEXO_MB} MB, o limite do portal. Envie uma versão menor.")
     anexos = dados.get("anexos") or {}
     if "anexo" not in tipos and not anexos.get("confirmo_exigencias"):
         r.erro("anexos.confirmo_exigencias", "O portal lista também: comprovante de endereço, RG e CPF do comprador. "

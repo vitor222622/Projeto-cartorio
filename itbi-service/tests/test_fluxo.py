@@ -41,7 +41,7 @@ def conferir(cli, pid, ajuste=None, concluir=True):
     d = detalhe(cli, pid)["processo"]["revisado"]
     for decl in d["declaracoes"]:
         decl["compradores"][0]["principal"] = True
-        decl["transacao"]["aliquota"] = "2% - Transmissões em geral"
+        decl["transacao"]["aliquota"] = "Normal"
         decl["transacao"]["tipo_instrumento"] = "Lavrado/Cartório"
     d["anexos"]["confirmo_exigencias"] = True
     if ajuste:

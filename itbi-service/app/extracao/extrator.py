@@ -72,6 +72,9 @@ def montar_proposta(esc: dict, mat: dict) -> dict:
         ev["declaracoes.0.imovel.inscricao"] = _ev(mat["inscricao"])
     proprietarios = [p.get("nome") for p in (mat.get("proprietarios") or []) if p.get("nome")]
 
+    financiado = bool(esc.get("financiamento"))
+    aliq_padrao = "" if financiado else "Normal"
+
     def decl(rotulo, imovel, compradores, valor, fr):
         return {
             "rotulo": rotulo,
@@ -80,7 +83,7 @@ def montar_proposta(esc: dict, mat: dict) -> dict:
                        "endereco": imovel.get("endereco") or ""},
             "fracao_transmitida": fr,
             "compradores": compradores,
-            "transacao": {"data": data, "valor": valor or "", "aliquota": "", "tipo_instrumento": "", "observacoes": ""},
+            "transacao": {"data": data, "valor": valor or "", "aliquota": aliq_padrao, "tipo_instrumento": "Lavrado/Cartório", "observacoes": ""},
         }
 
     if tipo == "permuta" and esc.get("permuta"):
@@ -123,7 +126,8 @@ def montar_proposta(esc: dict, mat: dict) -> dict:
         ev.setdefault(f"declaracoes.{i}.fracao_transmitida", _ev(esc.get("fracao_transmitida")))
         ev.setdefault(f"declaracoes.{i}.imovel.inscricao", _ev(im.get("inscricao")))
         ev.setdefault(f"declaracoes.{i}.imovel.cadastro", _ev(im.get("cadastro")))
-        ev[f"declaracoes.{i}.transacao.aliquota"] = {"confianca": 0, "obs": "Escolha a alíquota exatamente como aparece na lista do portal. O sistema não escolhe alíquota."}
+        ev[f"declaracoes.{i}.transacao.aliquota"] = ({"confianca": 0, "obs": "A escritura cita financiamento/alienação fiduciária: escolha a opção certa (o robô só preenche 'Normal')."}
+                                                    if financiado else {"confianca": 0.7, "obs": "Sugestão 'Normal' (a escritura não cita financiamento). Confira."})
     ev["tipo_operacao"] = _ev(esc.get("tipo_operacao"))
     return {
         "tipo_operacao": tipo,

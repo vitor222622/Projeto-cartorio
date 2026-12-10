@@ -258,15 +258,35 @@ class ExecutorPortal:
         if b:
             b.click()
             self.page.wait_for_timeout(800)
-        nome_el = self.achar("comprador.nome", modal, espera_ms=3000, obrigatorio=False)
-        if nome_el:
-            atual = nome_el.input_value().strip()
-            if atual and not (nomes_iguais(atual, c["nome"]) or norm(c["nome"]) in norm(atual) or norm(atual) in norm(c["nome"])):
-                self.foto("comprador_nome_diferente")
-                raise DivergenciaPortal(f"Para o documento informado, o portal trouxe o nome '{atual}', mas a escritura diz '{c['nome']}'.")
-            if not atual:
-                nome_el.fill(c["nome"])
-        self.preencher("comprador.percentual", str(c["percentual"]).replace(".", ","), modal, conferir="nenhum")
+        # o portal mostra o nome do cadastro como TEXTO ("Nome: FULANO Telefone: ...") depois da lupa
+        atual = ""
+        rx = (self.S.get("comprador.nome_texto") or {}).get("regex")
+        if rx:
+            m = re.search(rx, re.sub(r"\s+", " ", modal.inner_text()))
+            atual = m.group(1).strip() if m else ""
+        if not atual:
+            nome_el = self.achar("comprador.nome", modal, espera_ms=1500, obrigatorio=False)
+            atual = nome_el.input_value().strip() if nome_el else ""
+        if atual and not (nomes_iguais(atual, c["nome"]) or norm(c["nome"]) in norm(atual) or norm(atual) in norm(c["nome"])):
+            self.foto("comprador_nome_diferente")
+            raise DivergenciaPortal(f"Para o documento informado, o portal trouxe o nome '{atual}', mas a escritura diz '{c['nome']}'.")
+        if not atual:
+            self._aviso(f"O portal não mostrou o nome do cadastro para {c['nome']} (confira no print).")
+        pct = str(c["percentual"])
+        el_pct = self.achar("comprador.percentual", modal)
+        el_pct.click()
+        el_pct.fill("")                     # o campo já vem com "1" (ligado à régua)
+        el_pct.fill(pct)
+        el_pct.dispatch_event("input")
+        el_pct.dispatch_event("change")
+        lido = el_pct.input_value().replace("%", "").replace(",", ".").strip()
+        try:
+            ok_pct = abs(float(lido) - float(pct)) < 0.05
+        except ValueError:
+            ok_pct = False
+        if not ok_pct:
+            self.foto("percentual_" + doc[-4:])
+            raise DivergenciaPortal(f"A porcentagem de {c['nome']} ficou '{lido}' em vez de {pct}.")
         self.marcar("comprador.principal", bool(c.get("principal")), modal, obrigatorio=bool(c.get("principal")))
         if venda_parcial:
             if not self.marcar("comprador.venda_parcial", True, modal, obrigatorio=False):
@@ -302,16 +322,28 @@ class ExecutorPortal:
         modal = self.achar("anexo.modal")
         self.achar("anexo.arquivo", modal).set_input_files(str(caminho))
         limite = time.time() + max(self.t, 60000) / 1000
-        ok_txt = [norm(t) for t in self.S["anexo.upload_ok"]["textos"]]
+        cfg_ok = self.S["anexo.upload_ok"]
+        ok_txt = [norm(t) for t in cfg_ok.get("textos", [])]
         while time.time() < limite:
             self.page.wait_for_timeout(500)
-            if any(t in norm(modal.inner_text()) for t in ok_txt):
+            nome_ok = False
+            if cfg_ok.get("css"):
+                try:
+                    nome_ok = bool(modal.locator(cfg_ok["css"]).first.inner_text(timeout=500).strip())
+                except Exception:
+                    nome_ok = False
+            if nome_ok or any(t in norm(modal.inner_text()) for t in ok_txt):
                 break
         else:
             self.foto("upload_sem_confirmacao")
             raise ErroPortal(f"O upload de {descricao} não confirmou.")
-        self.preencher("anexo.descricao", descricao[:60], modal, conferir="texto")
-        self.achar("anexo.selecionar", modal).click()
+        self.preencher("anexo.descricao", descricao[:80], modal, conferir="texto")
+        botao = self.achar("anexo.selecionar", modal)
+        for _ in range(40):                 # o botão só habilita depois do arquivo e da descrição
+            if botao.is_enabled():
+                break
+            self.page.wait_for_timeout(250)
+        botao.click()
         try:
             modal.wait_for(state="hidden", timeout=self.t)
         except Exception:

@@ -347,6 +347,9 @@ def ler_escritura(paginas) -> dict:
         if v:
             r[chave] = v
     r["fracao_transmitida"] = _fracao(tx)
+    mf = re.search(r"ALIENACAO\s+FIDUCIARIA|FINANCIAMENTO|SISTEMA\s+FINANCEIRO\s+DA\s+HABITACAO|\bSFH\b|CREDOR\s+FIDUCIARIO", tx.N)
+    if mf:
+        r["financiamento"] = tx.campo(True, mf.start(), mf.end(), 0.8)
     r["imovel"] = _imovel(tx)
     N = tx.N
     if r["tipo_operacao"]["valor"] == "permuta":

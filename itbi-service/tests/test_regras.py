@@ -16,7 +16,7 @@ def base():
             "compradores": [
                 {"nome": "JOAO", "documento": "529.982.247-25", "percentual": "50", "principal": True},
                 {"nome": "MARIA", "documento": "11.222.333/0001-81", "percentual": "50", "principal": False}],
-            "transacao": {"data": "10/03/2026", "valor": "350000.00", "aliquota": "2%", "tipo_instrumento": "Lavrado/Cartório"}}],
+            "transacao": {"data": "10/03/2026", "valor": "350000.00", "aliquota": "Normal", "tipo_instrumento": "Lavrado/Cartório"}}],
         "anexos": {"confirmo_exigencias": True},
     }
 

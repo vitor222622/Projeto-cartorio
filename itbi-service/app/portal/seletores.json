@@ -1,48 +1,417 @@
 {
-  "_leia_me": "Como achar cada campo no Portal do Contribuinte. Cada item tem várias tentativas, na ordem. 'visto' = conferido nas capturas de tela do guia (07/12/2026); 'a_confirmar' = parte borrada/oculta nas capturas: rode 'python -m app.portal.mapear' e ajuste aqui. Para trocar sem mexer no código, aponte PORTAL_SELETORES para uma cópia deste arquivo.",
-  "rotas": {
-    "login": "pcLogin/login",
-    "declaracao": "itbi-online/declaracao"
-  },
-  "login.usuario":   {"status": "visto",       "tentativas": [{"label": "CPF/CNPJ"}, {"css": "input[type=text]:near(:text('CPF/CNPJ'))"}, {"css": "form input[type=text]"}]},
-  "login.senha":     {"status": "a_confirmar", "tentativas": [{"label": "Senha"}, {"css": "input[type=password]"}]},
-  "login.entrar":    {"status": "visto",       "tentativas": [{"role": "button", "name": "Acessar", "exact": true}]},
-  "login.erro":      {"status": "visto",       "textos": ["Ocorreu um erro inesperado", "inválid", "incorret", "não confere", "bloquead"]},
-  "desafio_humano":  {"status": "regra",       "css": ["iframe[src*='recaptcha']", "iframe[src*='hcaptcha']", "[class*='captcha' i]", "[id*='captcha' i]"], "textos": ["não sou um robô", "certificado digital é obrigatório", "código de verificação"]},
-
-  "imovel.cadastro":      {"status": "visto",       "tentativas": [{"label": "Cadastro do imóvel"}]},
-  "imovel.tipo_pesquisa": {"status": "visto",       "tentativas": [{"label": "Tipo de pesquisa"}]},
-  "imovel.inscricao":     {"status": "a_confirmar", "tentativas": [{"label": "Nº Inscrição"}, {"label": "Inscrição"}, {"placeholder": "Inscrição"}, {"placeholder": "Nº Inscrição"}, {"css": "select + input, .form-group:has(select) ~ .form-group input[type=text]"}]},
-  "imovel.pesquisar":     {"status": "visto",       "tentativas": [{"role": "button", "name": "Pesquisar", "exact": true}]},
-  "imovel.painel":        {"status": "visto",       "tentativas": [{"css": ":has(> :text('Dados do imóvel'))"}, {"css": "div:has(> h4:text('Dados do imóvel'))"}], "rotulos": {"inscricao": "Inscrição municipal:", "proprietarios": "Proprietário:", "endereco": "Endereço do imóvel:"}},
-  "imovel.nao_encontrado": {"status": "a_confirmar", "textos": ["não encontrado", "nenhum imóvel", "não localizado", "inexistente"]},
-
-  "comprador.adicionar":  {"status": "visto",       "tentativas": [{"role": "button", "name": "Adicionar", "exact": true}]},
-  "comprador.modal":      {"status": "visto",       "tentativas": [{"role": "dialog", "name": "Dados do comprador"}, {"css": ".modal:has-text('Dados do comprador')"}]},
-  "comprador.documento":  {"status": "visto",       "tentativas": [{"label": "Documento (CPF ou CNPJ)"}, {"placeholder": "CPF"}, {"css": "input:near(:text('Documento (CPF ou CNPJ)'))"}]},
-  "comprador.buscar":     {"status": "a_confirmar", "tentativas": [{"css": ".input-group button, .input-group-append button, .input-group-btn button"}, {"role": "button", "name": "Pesquisar"}, {"role": "button", "name": "Buscar"}]},
-  "comprador.nome":       {"status": "a_confirmar", "tentativas": [{"label": "Nome"}, {"label": "Nome/Razão social"}]},
-  "comprador.percentual": {"status": "a_confirmar", "tentativas": [{"label": "% de compra"}, {"label": "Percentual de compra"}, {"label": "Percentual"}, {"label": "Porcentagem"}, {"label": "%"}]},
-  "comprador.principal":  {"status": "a_confirmar", "tentativas": [{"label": "Principal"}, {"label": "Responsável principal"}, {"label": "Principal responsável"}, {"label": "Principal?"}]},
-  "comprador.venda_parcial": {"status": "a_confirmar", "tentativas": [{"label": "Venda parcial"}]},
-  "comprador.salvar":     {"status": "a_confirmar", "tentativas": [{"role": "button", "name": "Salvar"}, {"role": "button", "name": "Confirmar"}, {"role": "button", "name": "Incluir"}, {"role": "button", "name": "Gravar"}, {"role": "button", "name": "Adicionar", "exact": true}]},
-  "comprador.tabela":     {"status": "visto",       "tentativas": [{"css": "table:has(th:text('% de compra'))"}]},
-
-  "transacao.aliquota":   {"status": "visto",       "tentativas": [{"label": "Aliquota"}, {"label": "Alíquota"}]},
-  "transacao.data":       {"status": "visto",       "tentativas": [{"label": "Data da transação"}, {"placeholder": "Data da transação"}]},
-  "transacao.tipo_instrumento": {"status": "visto", "tentativas": [{"label": "Tipo de instrumento"}, {"placeholder": "Ex: Lavrado/Cartório"}]},
-  "transacao.valor":      {"status": "visto",       "tentativas": [{"label": "Valor Normal"}, {"placeholder": "R$ 0,00"}]},
-  "transacao.observacoes": {"status": "visto",      "tentativas": [{"label": "Observações"}, {"placeholder": "Observações"}]},
-
-  "anexo.adicionar":      {"status": "a_confirmar", "tentativas": [{"css": "[title*='anexo' i]"}, {"css": ":text('Anexos') ~ * button, :text('Anexos') ~ * a"}, {"css": ".fa-plus-circle, .glyphicon-plus-sign"}, {"role": "button", "name": "Adicionar anexo"}]},
-  "anexo.modal":          {"status": "visto",       "tentativas": [{"role": "dialog", "name": "Novo anexo"}, {"css": ".modal:has-text('Novo anexo')"}]},
-  "anexo.arquivo":        {"status": "a_confirmar", "tentativas": [{"css": "input[type=file]"}]},
-  "anexo.upload_ok":      {"status": "a_confirmar", "textos": ["upload", "concluído", "enviado com sucesso"]},
-  "anexo.descricao":      {"status": "visto",       "tentativas": [{"label": "Descrição"}, {"css": "input[type=text]:visible"}]},
-  "anexo.selecionar":     {"status": "visto",       "tentativas": [{"role": "button", "name": "Selecionar", "exact": true}]},
-  "anexo.lista":          {"status": "a_confirmar", "tentativas": [{"css": ":text('Anexos') ~ *"}]},
-
-  "confirmar":            {"status": "visto",       "tentativas": [{"role": "button", "name": "Confirmar Declaração"}]},
-  "confirmacao.sucesso":  {"status": "a_confirmar", "textos": ["sucesso", "protocolo", "confirmada", "registrada", "enviada"]},
-  "confirmacao.numero_regex": "(?:protocolo|declara[cç][aã]o|n[ºo°]|n[uú]mero)\\D{0,20}(\\d[\\d./-]{2,})"
+ "_leia_me": "Como achar cada campo no Portal do Contribuinte. Cada item tem várias tentativas, na ordem. 'conferido' = verificado no portal real em 10/12/2026 (ids do HTML); 'visto' = só nas capturas do guia; 'a_confirmar' = ainda não visto. ATENÇÃO: no portal os rótulos usam for=\"model\" (quebrado), então procurar pelo rótulo NÃO funciona: use os ids. Para trocar sem mexer no código, aponte PORTAL_SELETORES para uma cópia deste arquivo.",
+ "rotas": {
+  "login": "pcLogin/login",
+  "declaracao": "itbi-online/declaracao"
+ },
+ "login.usuario": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#login"
+   },
+   {
+    "label": "CPF/CNPJ"
+   }
+  ]
+ },
+ "login.senha": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#senha"
+   },
+   {
+    "css": "input[type=password]"
+   }
+  ]
+ },
+ "login.entrar": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "button#acessar:not(:has-text('certificado'))"
+   },
+   {
+    "role": "button",
+    "name": "Acessar",
+    "exact": true
+   }
+  ]
+ },
+ "login.erro": {
+  "status": "visto",
+  "textos": [
+   "Ocorreu um erro inesperado",
+   "inválid",
+   "incorret",
+   "não confere",
+   "bloquead"
+  ]
+ },
+ "desafio_humano": {
+  "status": "regra",
+  "css": [
+   "iframe[src*='recaptcha']",
+   "iframe[src*='hcaptcha']",
+   "[class*='captcha' i]",
+   "[id*='captcha' i]"
+  ],
+  "textos": [
+   "não sou um robô",
+   "certificado digital é obrigatório",
+   "código de verificação"
+  ]
+ },
+ "imovel.cadastro": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#cadastroImovel"
+   },
+   {
+    "label": "Cadastro do imóvel"
+   }
+  ]
+ },
+ "imovel.tipo_pesquisa": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#searchTypeUrbano"
+   },
+   {
+    "css": "select[id^=searchType]"
+   },
+   {
+    "label": "Tipo de pesquisa"
+   }
+  ]
+ },
+ "imovel.inscricao": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#numeroInscricao"
+   },
+   {
+    "placeholder": "Ex: 123456"
+   }
+  ]
+ },
+ "imovel.pesquisar": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#botao-pesquisar"
+   },
+   {
+    "role": "button",
+    "name": "Pesquisar"
+   }
+  ]
+ },
+ "imovel.painel": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": ":has(> :text('Dados do imóvel'))"
+   },
+   {
+    "css": "div:has(> h4:text('Dados do imóvel'))"
+   }
+  ],
+  "rotulos": {
+   "inscricao": "Inscrição municipal:",
+   "proprietarios": "Proprietário:",
+   "endereco": "Endereço do imóvel:"
+  }
+ },
+ "imovel.nao_encontrado": {
+  "status": "a_confirmar",
+  "textos": [
+   "não encontrado",
+   "nenhum imóvel",
+   "não localizado",
+   "inexistente"
+  ]
+ },
+ "comprador.adicionar": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "legend:has-text('Compradores') ~ * button:has-text('Adicionar')"
+   },
+   {
+    "css": "button.btn:has-text('Adicionar'):not(#button-confirm)"
+   },
+   {
+    "role": "button",
+    "name": "Adicionar",
+    "exact": true
+   }
+  ]
+ },
+ "comprador.modal": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "ngb-modal-window:has-text('Dados do comprador')"
+   },
+   {
+    "role": "dialog"
+   }
+  ]
+ },
+ "comprador.documento": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#documento"
+   },
+   {
+    "placeholder": "Ex: 012.345.678-09"
+   }
+  ]
+ },
+ "comprador.buscar": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "button.btn-blue-normal"
+   },
+   {
+    "css": ".fa-search >> xpath=.."
+   }
+  ]
+ },
+ "comprador.nome": {
+  "status": "a_confirmar",
+  "tentativas": [
+   {
+    "css": "#nome"
+   },
+   {
+    "css": "input[formcontrolname=nome]"
+   },
+   {
+    "label": "Nome"
+   }
+  ]
+ },
+ "comprador.percentual": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#percentualParticipacao"
+   },
+   {
+    "placeholder": "Ex: 50%"
+   }
+  ]
+ },
+ "comprador.principal": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#isPrincipal"
+   }
+  ]
+ },
+ "comprador.venda_parcial": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#isVendaParcial"
+   }
+  ]
+ },
+ "comprador.salvar": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#button-confirm"
+   },
+   {
+    "role": "button",
+    "name": "Registrar"
+   }
+  ]
+ },
+ "comprador.tabela": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": ".dx-datagrid"
+   },
+   {
+    "css": "table.dx-datagrid-table"
+   }
+  ]
+ },
+ "transacao.aliquota": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#aliquota"
+   },
+   {
+    "label": "Aliquota"
+   }
+  ],
+  "opcoes": [
+   "Normal",
+   "Financiado",
+   "Normal e Financiado"
+  ]
+ },
+ "transacao.data": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#dataTransacao"
+   },
+   {
+    "placeholder": "Data da transação"
+   }
+  ]
+ },
+ "transacao.tipo_instrumento": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#tipoInstrumento"
+   },
+   {
+    "placeholder": "Ex: Lavrado/Cartório"
+   }
+  ]
+ },
+ "transacao.valor": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "[formcontrolname=valorTransacao]"
+   },
+   {
+    "placeholder": "R$ 0,00"
+   }
+  ]
+ },
+ "transacao.observacoes": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#observacoes"
+   },
+   {
+    "placeholder": "Observações"
+   }
+  ]
+ },
+ "anexo.adicionar": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#adicionar-arquivo"
+   },
+   {
+    "css": "img[alt='Adicionar arquivo']"
+   }
+  ]
+ },
+ "anexo.modal": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "ngb-modal-window:has-text('Novo anexo')"
+   },
+   {
+    "role": "dialog"
+   }
+  ]
+ },
+ "anexo.arquivo": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "input[type=file][name=file]"
+   },
+   {
+    "css": "input[type=file]"
+   }
+  ]
+ },
+ "anexo.upload_ok": {
+  "status": "a_confirmar",
+  "css": ".file-name",
+  "textos": [
+   "upload",
+   "concluído",
+   "enviado com sucesso"
+  ],
+  "_obs": "no portal real o nome do arquivo aparece em .file-name depois de escolhido"
+ },
+ "anexo.descricao": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#descricao-anexo-lib"
+   },
+   {
+    "placeholder": "Descrição do arquivo"
+   }
+  ]
+ },
+ "anexo.selecionar": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#modal-envio-arquivo-confirmar"
+   },
+   {
+    "role": "button",
+    "name": "Selecionar",
+    "exact": true
+   }
+  ]
+ },
+ "anexo.lista": {
+  "status": "a_confirmar",
+  "tentativas": [
+   {
+    "css": ":text('Anexos') ~ *"
+   }
+  ]
+ },
+ "confirmar": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#button-confirmar-declaracao"
+   },
+   {
+    "role": "button",
+    "name": "Confirmar Declaração"
+   }
+  ]
+ },
+ "confirmacao.sucesso": {
+  "status": "a_confirmar",
+  "textos": [
+   "sucesso",
+   "protocolo",
+   "confirmada",
+   "registrada",
+   "enviada"
+  ]
+ },
+ "confirmacao.numero_regex": "(?:protocolo|declara[cç][aã]o|n[ºo°]|n[uú]mero)\\D{0,20}(\\d[\\d./-]{2,})",
+ "_conferido_em": "10/12/2026 no portal real: login, pesquisa do imóvel, painel do imóvel, janela do comprador (lupa traz nome/telefone/endereço como texto; porcentagem do imóvel 1–100, passo 0,1; principal; venda parcial; Registrar), transação (Aliquota = Normal/Financiado/Normal e Financiado; Valor Normal; Data da transação com calendário; Tipo de instrumento; Observações), anexos (máx. 10 MB, janela 'Novo anexo' com descrição obrigatória) e botão Confirmar Declaração. Ainda NÃO visto: a mensagem depois de confirmar (nunca foi clicado).",
+ "comprador.nome_texto": {
+  "status": "conferido",
+  "regex": "Nome:\\s*(.+?)\\s*(?:Telefone:|Endereço:|$)",
+  "_obs": "depois da lupa, o portal mostra Nome/Telefone/Endereço como TEXTO na janela"
+ },
+ "anexo.max_mb": 10
 }

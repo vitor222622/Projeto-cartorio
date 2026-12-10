@@ -82,10 +82,18 @@ CAPTCHA, layout mudado, proprietário diferente, queda durante a confirmação, 
 **Não testado:** o portal real da prefeitura (o robô só rodou no simulador feito a partir das capturas), o Railway de verdade e o Google de verdade.
 Os seus PDFs reais foram usados só para ajustar a leitura e **não** estão nos testes nem no código.
 
-## 6. Pendências para confirmar com a prefeitura
+## 6. O que já foi conferido no portal real (10/12/2026)
+
+Login, pesquisa do imóvel, janela do comprador, dados da transação, anexos e o botão "Confirmar Declaração" (que **nunca** foi clicado).
+- **"% de compra" = "Porcentagem do imóvel"** (1 a 100): confirma a regra usada aqui.
+- **"Aliquota" não é um percentual:** as opções são **Normal**, **Financiado** e **Normal e Financiado**. O robô só preenche **Normal** por enquanto; se a escritura cita financiamento, ele pede para você escolher e faz a declaração manual.
+- Depois da lupa, o portal mostra o **nome do comprador** do cadastro e o robô confere com a escritura.
+- **Anexos: máximo de 10 MB cada.**
+- Falta ver: a mensagem que aparece **depois** de confirmar (para pegar o número do protocolo).
+
+## 7. Pendências para confirmar com a prefeitura
 
 1. Permuta: confirmar as 2 declarações (ordem, valores, anexos) antes de ligar `PERMUTA_ENVIO_LIBERADO`.
-2. "% de compra": é % do imóvel (padrão aqui) ou % da parte vendida? (`SIGNIFICADO_PERCENTUAL` em `app/regras.py`).
-3. Qual data o portal quer em "Data da transação" (o sistema usa a do começo da escritura).
-4. Anexos exigidos de verdade (o portal lista comprovante de endereço, RG e CPF do comprador).
-5. Se a prefeitura/Equiplano permite uso de robô no portal.
+2. Qual data o portal quer em "Data da transação" (o sistema usa a do começo da escritura).
+3. Anexos exigidos de verdade (o portal lista comprovante de endereço, RG e CPF do comprador).
+4. Se a prefeitura/Equiplano permite uso de robô no portal.

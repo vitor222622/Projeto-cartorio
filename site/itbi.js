@@ -228,7 +228,7 @@
         h('div', { class: 'grade' },
           campo('Data da transação', inp(d.transacao, 'data', { placeholder: 'dd/mm/aaaa', inputmode: 'numeric' }), pfx + '.transacao.data'),
           campo('Valor (R$)', inp(d.transacao, 'valor', { inputmode: 'decimal', placeholder: '80000.00' }), pfx + '.transacao.valor'),
-          campo('Alíquota (igual à lista do portal)', inp(d.transacao, 'aliquota', { placeholder: 'copie o texto da opção do portal' }), pfx + '.transacao.aliquota'),
+          campo('Alíquota (como no portal)', sel(d.transacao, 'aliquota', [['', '—'], ['Normal', 'Normal'], ['Financiado', 'Financiado'], ['Normal e Financiado', 'Normal e Financiado']]), pfx + '.transacao.aliquota'),
           campo('Tipo de instrumento', inp(d.transacao, 'tipo_instrumento', { placeholder: 'Ex: Lavrado/Cartório' })),
           campo('Observações', inp(d.transacao, 'observacoes'), null, 'wide')));
     };
