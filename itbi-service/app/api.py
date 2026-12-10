@@ -28,6 +28,11 @@ def criar_app():
 
     origens = {o.strip().rstrip("/") for o in cfg.SITE_ORIGEM.split(",") if o.strip()}
 
+    @app.before_request
+    def preflight():
+        if request.method == "OPTIONS":
+            return "", 204
+
     @app.after_request
     def cors(resp):
         o = request.headers.get("Origin", "")
@@ -37,6 +42,7 @@ def criar_app():
             resp.headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type"
             resp.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, OPTIONS"
             resp.headers["Access-Control-Max-Age"] = "600"
+            resp.headers["Access-Control-Allow-Private-Network"] = "true"   # site na internet falando com este computador
         resp.headers["X-Content-Type-Options"] = "nosniff"
         resp.headers["Cache-Control"] = "no-store"
         resp.headers["Referrer-Policy"] = "no-referrer"
@@ -115,7 +121,7 @@ def criar_app():
             fila = con.execute("SELECT COUNT(*) n FROM jobs WHERE status IN ('pendente','rodando')").fetchone()["n"]
         finally:
             con.close()
-        return jsonify(ok=True, versao=cfg.VERSAO, fila=fila)
+        return jsonify(ok=True, versao=cfg.VERSAO, fila=fila, local=cfg.MODO_LOCAL)
 
     @app.route("/config", methods=["GET", "OPTIONS"])
     @logado()

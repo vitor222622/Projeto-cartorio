@@ -5,11 +5,13 @@
  * Fluxo: abrir processo → enviar matrícula + escritura → leitura automática → conferência →
  *        teste no portal (preenche sem confirmar) → envio real (só administrador, se liberado).
  *
- * >>> ÚNICA CONFIGURAÇÃO: cole abaixo o endereço do serviço ITBI (Railway), começando com https:// <<<
+ * >>> ÚNICA CONFIGURAÇÃO: endereço do serviço ITBI. <<<
+ *     Hoje: o robô roda no COMPUTADOR DO CARTÓRIO (http://127.0.0.1:8950). O botão só aparece
+ *     nos computadores onde o robô estiver ligado. Se um dia for para a nuvem, troque pelo https://...
  * ========================================================================== */
 (function () {
   'use strict';
-  const ITBI_API_URL = 'COLE_AQUI_A_URL_DO_SERVICO_ITBI';   // ex.: https://itbi-toledo.up.railway.app
+  const ITBI_API_URL = 'http://127.0.0.1:8950';   // ou, na nuvem: https://itbi-toledo.up.railway.app
   const CONFIGURADO = /^https:\/\/[a-z0-9.-]+(:\d+)?\/?$/i.test(ITBI_API_URL) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(ITBI_API_URL);
   const BASE = ITBI_API_URL.replace(/\/$/, '');
   const ATUALIZAR_MS = 3000;
@@ -328,13 +330,21 @@
       h('span', { text: 'ITBI automático' }));
     const nova = $('btnNova');
     if (nova && nova.parentNode) nova.parentNode.insertBefore(b, nova); else return;
-    const mostrar = () => b.classList.toggle('hidden', $('userbar').classList.contains('hidden') || !token());
-    new MutationObserver(mostrar).observe($('userbar'), { attributes: true, attributeFilter: ['class'] });
-    mostrar();
+    // só mostra o botão se o robô responder neste computador (no modo "computador do cartório" ele não existe nos outros)
+    let ligado = false;
+    const mostrar = () => b.classList.toggle('hidden', !ligado || $('userbar').classList.contains('hidden') || !token());
+    const verificar = async () => {
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 2500);
+      try { const r = await fetch(BASE + '/saude', { cache: 'no-store', credentials: 'omit', signal: ctl.signal }); ligado = r.ok && (await r.json()).ok === true; }
+      catch (_) { ligado = false; } finally { clearTimeout(t); }
+      mostrar();
+    };
+    new MutationObserver(() => { mostrar(); if (!ligado && !$('userbar').classList.contains('hidden')) verificar(); }).observe($('userbar'), { attributes: true, attributeFilter: ['class'] });
+    verificar(); setInterval(() => { if (!ligado) verificar(); }, 60000);
     // dentro da ficha (painel de edição do app.js): atalho para os processos daquela ficha
     new MutationObserver(() => {
       const t = document.querySelector('#modalRoot .overlay.painel .modal-h h2');
-      if (!t || t.dataset.itbi) return;
+      if (!t || t.dataset.itbi || $('btnItbi').classList.contains('hidden')) return;
       const m = /^Ficha\s+(\d+)/.exec(t.textContent.trim()); if (!m) return;
       t.dataset.itbi = '1';
       const sub = t.parentNode.querySelector('.sub') || t.parentNode;

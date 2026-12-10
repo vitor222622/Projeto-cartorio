@@ -20,6 +20,23 @@ def _int(nome, padrao):
         return padrao
 
 
+def carregar_env_arquivo(caminho=None):
+    """Lê um arquivo .env (CHAVE=valor por linha) sem sobrescrever o que já está no ambiente."""
+    caminho = Path(caminho or os.environ.get("ITBI_ENV") or Path(__file__).resolve().parents[1] / ".env")
+    if not caminho.exists():
+        return None
+    for linha in caminho.read_text(encoding="utf-8-sig").splitlines():
+        linha = linha.strip()
+        if not linha or linha.startswith("#") or "=" not in linha:
+            continue
+        k, v = linha.split("=", 1)
+        os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+    return caminho
+
+
+carregar_env_arquivo()
+
+
 class Config:
     def __init__(self):
         self.recarregar()
@@ -63,7 +80,9 @@ class Config:
         self.MAX_TENTATIVAS = _int("MAX_TENTATIVAS", 3)
         self.RETER_DIAS = _int("RETER_DIAS", 180)               # documentos de processos encerrados são apagados depois disso
 
-        self.VERSAO = "1.0.0"
+        self.MODO_LOCAL = _bool("MODO_LOCAL", False)         # rodando num computador do cartório
+        self.TESSERACT_CMD = e.get("TESSERACT_CMD", "")       # Windows: caminho do tesseract.exe
+        self.VERSAO = "1.1.0"
 
     def preparar_pastas(self):
         for p in (self.DATA_DIR, self.DOCS_DIR, self.EVID_DIR):

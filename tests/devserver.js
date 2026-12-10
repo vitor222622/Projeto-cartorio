@@ -16,8 +16,8 @@ http.createServer((req,res)=>{
   let p=req.url.split('?')[0]; if(p==='/')p='/index.html'; const f=path.join(WEB,p);
   if(!f.startsWith(WEB)||!fs.existsSync(f)){res.writeHead(404);return res.end();}
   let body=fs.readFileSync(f); const ext=path.extname(f);
-  if(p==='/app.js') body=Buffer.from(body.toString().replace("'COLE_AQUI_A_URL_DO_APPS_SCRIPT'","'http://127.0.0.1:8787/'").replace('ATUALIZAR_A_CADA_MS = 30000','ATUALIZAR_A_CADA_MS = 1500'));
-  if(p==='/itbi.js'&&process.env.ITBI_URL) body=Buffer.from(body.toString().replace("'COLE_AQUI_A_URL_DO_SERVICO_ITBI'","'"+process.env.ITBI_URL+"'"));
+  if(p==='/app.js') body=Buffer.from(body.toString().replace(/const API_URL = '[^']*'/,"const API_URL = 'http://127.0.0.1:8787/'").replace('ATUALIZAR_A_CADA_MS = 30000','ATUALIZAR_A_CADA_MS = 1500'));
+  if(p==='/itbi.js'&&process.env.ITBI_URL) body=Buffer.from(body.toString().replace(/const ITBI_API_URL = '[^']*'/,"const ITBI_API_URL = '"+process.env.ITBI_URL+"'"));
   res.writeHead(200,{'Content-Type':{'.html':'text/html;charset=utf-8','.js':'text/javascript','.css':'text/css','.png':'image/png','.webmanifest':'application/manifest+json'}[ext]||'application/octet-stream'});res.end(body);
 }).listen(8080);
 setInterval(()=>{},1e6); console.log('pronto');

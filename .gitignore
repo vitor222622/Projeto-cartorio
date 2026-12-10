@@ -9,3 +9,5 @@ __pycache__/
 .pytest_cache/
 *.sqlite3
 itbi-service/tests/fixtures/
+itbi-service/tessdata/
+itbi-service/.venv/

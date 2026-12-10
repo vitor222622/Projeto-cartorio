@@ -1,0 +1,12 @@
+ROBÔ DO ITBI — COMPUTADOR DO CARTÓRIO
+
+1. Baixe o projeto: https://github.com/vitor222622/Projeto-cartorio  > botão verde "Code" > "Download ZIP".
+   Descompacte em C:\ITBI (fica C:\ITBI\Projeto-cartorio-main\itbi-service).
+2. Dê dois cliques em itbi-service\windows\instalar.bat  (só na primeira vez).
+3. Abra itbi-service\.env no Bloco de Notas e preencha PORTAL_USUARIO e PORTAL_SENHA. Salve.
+4. Dê dois cliques em itbi-service\windows\iniciar.bat  (deixe a janela preta aberta).
+5. Neste computador, abra o site: https://vitor222622.github.io/Projeto-cartorio/
+   O botão "ITBI automático" aparece. Se o Chrome perguntar se o site pode acessar a rede local/dispositivos, clique em PERMITIR.
+(Opcional) iniciar_com_o_windows.bat: o robô abre sozinho quando o computador ligar.
+
+Começa em MODO TESTE: preenche o portal e para antes de "Confirmar Declaração".

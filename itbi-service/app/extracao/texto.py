@@ -10,8 +10,18 @@ log = logging.getLogger("itbi.texto")
 MIN_CHARS_TEXTO = 60     # página com menos letras que isso é tratada como imagem
 
 
-def _ocr_pagina(pagina) -> str:
+def _tesseract():
+    import os
     import pytesseract
+    cmd = cfg.TESSERACT_CMD or next((c for c in (r"C:\Program Files\Tesseract-OCR\tesseract.exe",
+                                                 r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe") if os.path.exists(c)), "")
+    if cmd:
+        pytesseract.pytesseract.tesseract_cmd = cmd
+    return pytesseract
+
+
+def _ocr_pagina(pagina) -> str:
+    pytesseract = _tesseract()
     from PIL import Image, ImageOps
 
     img = pagina.to_image(resolution=300).original

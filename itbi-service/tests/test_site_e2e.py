@@ -37,7 +37,7 @@ def servidor(ambiente, monkeypatch, tmp_path):
     api = f"http://127.0.0.1:{srv.server_port}"
     web = tmp_path / "web"
     web.mkdir()
-    (web / "itbi.js").write_text((SITE / "itbi.js").read_text(encoding="utf-8").replace("'COLE_AQUI_A_URL_DO_SERVICO_ITBI'", repr(api)), encoding="utf-8")
+    (web / "itbi.js").write_text(re.sub(r"const ITBI_API_URL = '[^']*'", "const ITBI_API_URL = " + repr(api), (SITE / "itbi.js").read_text(encoding="utf-8")), encoding="utf-8")
     (web / "itbi.css").write_text((SITE / "itbi.css").read_text(encoding="utf-8"), encoding="utf-8")
     (web / "index.html").write_text(HARNESS, encoding="utf-8")
     ws = ThreadingHTTPServer(("127.0.0.1", 0), partial(_Q, directory=str(web)))
