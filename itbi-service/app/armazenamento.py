@@ -91,6 +91,10 @@ def listar_evidencias(pid):
     return sorted(x.name for x in p.iterdir()) if p.exists() else []
 
 
+def apagar_evidencias(pid):
+    shutil.rmtree(cfg.EVID_DIR / pid, ignore_errors=True)
+
+
 def apagar_processo_arquivos(pid):
     shutil.rmtree(cfg.DOCS_DIR / pid, ignore_errors=True)
     shutil.rmtree(cfg.EVID_DIR / pid, ignore_errors=True)

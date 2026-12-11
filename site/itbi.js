@@ -138,7 +138,7 @@
           h('tbody', {}, r.processos.map(p => h('tr', { tabindex: '0', class: 'clicavel', onclick: () => telaProcesso(p.id), onkeydown: e => { if (e.key === 'Enter') telaProcesso(p.id); } },
             h('td', { text: p.ficha || '—' }), h('td', { text: p.escrevente }), h('td', {}, chipEstado(p)),
             h('td', { class: 'mono', text: (p.protocolos || []).join(', ') || '—' }),
-            h('td', { text: p.guia ? '✓ anexada' : p.estado === 'ENVIADO' ? 'falta anexar' : '—' }),
+            h('td', { text: p.guia ? '✓ anexada' : p.situacao_portal ? p.situacao_portal : p.estado === 'ENVIADO' ? 'aguardando' : '—' }),
             h('td', { text: quando(p.atualizado_em) }))))));
         if (r.processos.some(p => EM_ANDAMENTO.includes(p.estado))) timer = setTimeout(ler, ATUALIZAR_MS * 2);
       } catch (e) { lista.replaceChildren(aviso(e.message)); }
@@ -210,12 +210,22 @@
     return h('div', {}, h('button', { class: 'btn small', type: 'button', text: '＋ Anexar guia de pagamento (PDF)', onclick: () => arq.click() }), arq);
   }
 
+  function situacaoPortal(p) {                         // o robô olha sozinho de 3 em 3 horas (dias úteis) se a guia saiu
+    const cg = (p.resultado || {}).consulta_guia;
+    return h('div', { class: 'conf-acoes' },
+      cg ? h('span', {}, 'Situação na prefeitura: ', h('b', { text: cg.situacao || '?' }), ' · consultado em ' + quando(cg.quando),
+        cg.justificativa ? h('div', { class: 'dica', text: 'Motivo: ' + cg.justificativa }) : null)
+        : h('span', { class: 'dica', text: 'O robô vai olhar sozinho se a guia saiu e anexar aqui.' }),
+      podeEscrever() ? h('button', { class: 'btn small', type: 'button', text: 'Consultar guia agora', onclick: () => acao(p.id, 'consultar_guia') }) : null);
+  }
+
   function resultadoBox(p) {
     const res = p.resultado || {};
     if (p.estado === 'ENVIADO') {
       const protos = (res.declaracoes || []).map(d => d.protocolo).filter(Boolean).concat(res.protocolo_manual ? [res.protocolo_manual] : []);
       return h('div', { class: 'cred' }, h('b', { text: 'Declaração enviada à prefeitura.' }),
         protos.map(n => h('div', {}, 'Protocolo: ', h('code', { text: n }), ' ', h('button', { class: 'btn small', type: 'button', text: 'Copiar', onclick: () => navigator.clipboard.writeText(n).then(() => toast('Copiado: ' + n)) }))),
+        situacaoPortal(p),
         guiaBotao(p),
         h('p', { class: 'dica', text: res.ficha_atualizada ? 'O robô já colocou o protocolo na ficha ' + (p.ficha || '') + ' (coluna PROTOCOLO): o prazo do ITBI começou a contar.'
           : 'Coloque o protocolo na ficha da escritura (coluna PROTOCOLO) para o prazo do ITBI começar a contar. Veja o motivo no histórico.' }));
@@ -317,7 +327,10 @@
       pode ? h('button', { class: 'btn primary', type: 'button', text: 'Concluir conferência', onclick: () => salvar(true) }) : null,
       podeEscrever() && p.revisado_por && val.ok && ['VALIDADO', 'AGUARDANDO_CONFIRMACAO', 'FALHA', 'AGUARDANDO_INTERVENCAO'].includes(p.estado)
         ? h('button', { class: 'btn primary', type: 'button', text: 'Testar no portal (sem enviar)', onclick: () => executar('teste') }) : null,
-      ehAdmin() && CFG.auto_submit && testeOk ? h('button', { class: 'btn danger', type: 'button', text: 'Enviar de verdade', onclick: () => executar('real') }) : null);
+      ehAdmin() && CFG.auto_submit && testeOk ? h('button', { class: 'btn danger', type: 'button', text: 'Enviar de verdade', onclick: () => executar('real') }) : null,
+      podeEscrever() && p.revisado_por && ['VALIDADO', 'AGUARDANDO_CONFIRMACAO', 'FALHA', 'AGUARDANDO_INTERVENCAO'].includes(p.estado)
+        ? h('button', { class: 'btn', type: 'button', text: 'Já enviei à mão: informar protocolo', title: 'O robô passa a acompanhar a guia deste processo',
+            onclick: () => { const n = (prompt('Número do protocolo que o portal mostrou (ex.: 20261210140139 ou 50370/2026):') || '').trim(); if (n) acao(p.id, 'protocolo_manual', { protocolo: n }); } }) : null);
     return h('section', { class: 'itbi-conf' },
       h('h3', { class: 'itbi-tit', text: 'Conferência dos dados lidos' }),
       p.revisado_por ? h('p', { class: 'dica', text: 'Conferido por ' + p.revisado_por + ' em ' + quando(p.revisado_em) + '. Qualquer alteração precisa ser concluída de novo.' })

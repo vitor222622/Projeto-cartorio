@@ -24,6 +24,8 @@ function rota() {
   const r = location.hash.replace('#/', '');
   if (r.startsWith('itbi-online/declaracao')) return logado ? declaracao() : (location.hash = '#/pcLogin/login');
   if (r.startsWith('stpProcessos/abertura')) return logado ? abertura() : (location.hash = '#/pcLogin/login');
+  if (r.startsWith('itbi-online/pesquisa')) return logado ? pesquisa() : (location.hash = '#/pcLogin/login');
+  if (r.startsWith('stpProcessos/pesquisa')) return pesquisaProcesso();   // página pública no portal real
   return login();
 }
 function login() {
@@ -143,6 +145,33 @@ function abertura() {
     if (Q.get('falha_confirmar')) return;
     app.innerHTML = '<div class="alert">Processo gerado com sucesso! Número do processo: 15432/2026</div>';
   };
+}
+// ITBI Online › Pesquisa (conferido no portal real em 11/12/2026). ?guia=deferido|indeferido|aguardando
+function pesquisa() {
+  app.innerHTML = `<h3>Pesquisa declaração de transação imobiliária</h3><label for="model">Protocolo da declaração</label><input id="protocoloDeclaracao">
+    <label for="model">Inscrição municipal</label><input id="numeroInscricao"><button class="btn">Limpar</button> <button class="btn" id="pesq">Pesquisar</button><div id="grade"></div>`;
+  $('#pesq').onclick = () => setTimeout(() => {
+    const proto = $('#protocoloDeclaracao').value.replace(/\D/g, ''), sit = Q.get('guia') || 'deferido';
+    if (proto === '99999999') { $('#grade').innerHTML = '<div class="alert">Nenhuma declaração encontrada.</div>'; return; }
+    const situ = { deferido: 'Deferido', indeferido: 'Indeferido', aguardando: 'Aguardando análise' }[sit];
+    const just = sit === 'indeferido' ? 'Favor solicitar no cadastro 81240 que já consta como ativo.' : '';
+    $('#grade').innerHTML = `<div class="dx-datagrid"><table><tr class="dx-header-row"><td></td><td></td><td>Guia</td><td>Protocolo DTI</td><td>Transmitente(s)</td><td>Adquirente</td><td>Justificativa</td><td>Nº Inscrição</td><td>Valor normal</td><td>Valor financiado</td><td>Situação</td><td>Observações</td><td></td></tr>
+      <tr class="dx-row dx-data-row"><td>›</td><td>📎</td><td>${sit === 'deferido' ? '<button aria-label="guia" class="btn btn-secondary" id="download" title="Download" type="button"><span>Download</span></button>' : ''}</td><td>${proto}</td><td>VENDEDOR TESTE</td><td>COMPRADOR TESTE</td><td>${just}</td><td>753683</td><td>R$ 350.000</td><td>R$ 0</td><td>${situ}</td><td>${just || 'COMPRA E VENDA'}</td><td></td></tr></table></div>`;
+    const b = $('#download');
+    if (b) b.onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['%PDF-1.4\n% guia de teste\n%%EOF'], { type: 'application/pdf' })); a.download = 'guia.pdf'; document.body.append(a); a.click(); a.remove(); };
+  }, Q.get('lento') ? 1500 : 200);
+}
+// Protocolo › Pesquisa de Processos (conferido 11/12/2026). Só acha com o CNPJ do cartório.
+function pesquisaProcesso() {
+  app.innerHTML = `<h3>Pesquisa de processos</h3><label for="model">Processo</label><input id="numeroProcesso"><label for="model">Exercício</label><input id="exercicio">
+    <label for="model">CPF/CNPJ</label><input id="documento"><button class="btn" id="buscar">Buscar</button><div id="res"></div>`;
+  $('#buscar').onclick = () => setTimeout(() => {
+    if ($('#documento').value.replace(/\D/g, '') !== '78115458000183') { $('#res').innerHTML = '<div class="alert">Processo não encontrado.</div>'; return; }
+    $('#res').innerHTML = `<h4>Dados do processo</h4><p>Número do processo: ${$('#numeroProcesso').value} / ${$('#exercicio').value}</p><p>Situação do processo: Concluído</p>
+      <h4>Ocorrências do processo</h4><table class="dx-datagrid"><tr class="dx-data-row"><td></td><td>02/10/2026</td><td>Finaliza a Solicitação</td><td>Arquiva-se Prot. Web</td></tr>
+      <tr class="dx-data-row"><td><i class="fas fa-paperclip pointer">📎</i></td><td>01/10/2026</td><td>Encaminha a Solicitação</td><td>Guia anexa</td></tr></table>`;
+    document.querySelector('.fa-paperclip').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['%PDF-1.4\n% guia rural\n%%EOF'], { type: 'application/pdf' })); a.download = 'guia.pdf'; document.body.append(a); a.click(); a.remove(); };
+  }, 200);
 }
 window.addEventListener('hashchange', rota); rota();
 </script></body></html>

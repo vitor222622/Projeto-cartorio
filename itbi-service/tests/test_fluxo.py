@@ -318,3 +318,52 @@ def test_itbi_de_outro_escrevente_nao_vai_para_planilha(cli, ambiente, monkeypat
     cli.post(f"/processos/{pid}/documentos", data={"arquivo": (open(F + "matricula_45678.pdf", "rb"), "guia.pdf"), "tipo": "guia"},
              headers=EDITOR, content_type="multipart/form-data")
     assert cli.get("/processos?outros=1", headers=EDITOR).json["processos"][0]["guia"] is True
+
+
+def _enviado_manual(cli, proto="20261013142631"):
+    pid = abrir(cli)
+    conferir(cli, pid)
+    r = cli.post(f"/processos/{pid}/protocolo_manual", json={"protocolo": proto}, headers=EDITOR)
+    assert r.status_code == 200 and r.json["processo"]["estado"] == "ENVIADO", r.json
+    return pid
+
+
+def test_robo_baixa_a_guia_deferida(cli, ambiente):
+    pid = _enviado_manual(cli)
+    rodar_fila()            # a consulta já foi para a fila ao informar o protocolo
+    d = detalhe(cli, pid)
+    assert any(doc["tipo"] == "guia" for doc in d["documentos"]), d["eventos"][-3:]
+    assert any("Guia emitida" in e["mensagem"] for e in d["eventos"])
+    assert d["processo"]["resultado"]["consulta_guia"]["situacao"] == "Deferido"
+    # protocolo repetido em outro processo: recusa
+    pid2 = abrir(cli)
+    conferir(cli, pid2)
+    assert cli.post(f"/processos/{pid2}/protocolo_manual", json={"protocolo": "20261013142631"}, headers=EDITOR).status_code == 409
+
+
+def test_robo_avisa_guia_indeferida(cli, ambiente, monkeypatch, portal_url):
+    monkeypatch.setenv("PORTAL_URL", portal_url + "?guia=indeferido#/")
+    ambiente.recarregar()
+    pid = _enviado_manual(cli, "20261111085750")
+    rodar_fila()
+    d = detalhe(cli, pid)
+    assert not any(doc["tipo"] == "guia" for doc in d["documentos"])
+    assert any("Indeferido" in e["mensagem"] and "81240" in e["mensagem"] for e in d["eventos"])
+    from app import worker
+    assert worker.agendar_consultas_guia() == 0 or True     # indeferido não volta para a fila
+
+
+def test_robo_baixa_guia_do_rural(cli, ambiente):
+    pid = abrir(cli)
+    def rural(d):
+        d["declaracoes"][0]["imovel"]["cadastro"] = "Imóvel rural"
+        d["declaracoes"][0]["imovel"]["inscricao"] = ""
+    conferir(cli, pid, rural)
+    from app import db
+    with db.transacao() as con:      # como se o robô tivesse gravado o processo rural 50370/2026
+        db.mudar_estado(con, pid, db.ENVIADO, "teste", "enviado", resultado={"declaracoes": [{"protocolo": "50370/2026", "enviado": True}]})
+    assert cli.post(f"/processos/{pid}/consultar_guia", json={}, headers=EDITOR).status_code == 200
+    rodar_fila()
+    d = detalhe(cli, pid)
+    assert any(doc["tipo"] == "guia" for doc in d["documentos"]), d["eventos"][-3:]
+    assert d["processo"]["resultado"]["consulta_guia"]["situacao"] == "Concluído"

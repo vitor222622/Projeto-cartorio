@@ -3,7 +3,9 @@
  "rotas": {
   "login": "pcLogin/login",
   "declaracao": "itbi-online/declaracao",
-  "abertura_processo": "stpProcessos/abertura"
+  "abertura_processo": "stpProcessos/abertura",
+  "pesquisa_itbi": "itbi-online/pesquisa",
+  "pesquisa_processo": "stpProcessos/pesquisa"
  },
  "login.usuario": {
   "status": "conferido",
@@ -620,5 +622,69 @@
     "css": "button:has-text('Confirmar envio')"
    }
   ]
- }
+ },
+ "guia.protocolo": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#protocoloDeclaracao"
+   }
+  ]
+ },
+ "guia.pesquisar": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "role": "button",
+    "name": "Pesquisar",
+    "exact": true
+   }
+  ]
+ },
+ "guia.download": {
+  "status": "visto",
+  "_obs": "conferido 11/12/2026: na linha da declaração deferida aparece button#download (aria-label 'guia'); nunca foi clicado pelo robô ainda",
+  "tentativas": [
+   {
+    "css": "button#download"
+   },
+   {
+    "css": "button[aria-label=guia]"
+   }
+  ]
+ },
+ "guia._obs": "ITBI Online › Pesquisa: tabela DevExtreme com colunas Guia, Protocolo DTI, Transmitente(s), Adquirente, Justificativa, Nº Inscrição, Valor normal, Valor financiado, Situação, Observações. Situações vistas: 'Aguardando análise', 'Deferido', 'Indeferido'.",
+ "rural_pesq.numero": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#numeroProcesso"
+   }
+  ]
+ },
+ "rural_pesq.exercicio": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#exercicio"
+   }
+  ]
+ },
+ "rural_pesq.documento": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#documento"
+   }
+  ]
+ },
+ "rural_pesq.buscar": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#buscar"
+   }
+  ]
+ },
+ "rural_pesq._obs": "Protocolo › Pesquisa de Processos (conferido 11/12/2026, página pública): mostra 'Situação do processo: Concluído' e a tabela 'Ocorrências do processo' (DevExtreme). A guia vem numa ocorrência com descrição tipo 'Guia anexa' e um clipe (i.fa-paperclip) na coluna Documento; o clique no clipe ainda não foi visto."
 }

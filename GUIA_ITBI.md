@@ -115,3 +115,11 @@ Login, pesquisa do imóvel, janela do comprador, dados da transação, anexos e 
 - Ao abrir um ITBI é obrigatório escolher o escrevente: Alessandra, Rafael ou Daniela (lista em `db.ESCREVENTES` e `ESCREVENTES` no itbi.js).
 - Só o ITBI da **Alessandra** vai para a planilha (protocolo na ficha). Rafael e Daniela: protocolo e guia ficam no robô, na aba **"ITBI de outros escreventes"** (cartão na tela inicial).
 - Os dados ficam no computador do robô (`itbi-service/dados`). Pendência: cópia de segurança automática (Google Drive).
+
+## Robô busca a guia (11/12/2026)
+- Dias úteis, 8h–18h, de `CONSULTA_GUIA_HORAS` em `CONSULTA_GUIA_HORAS` (padrão 3h), o robô consulta os processos ENVIADOS sem guia. Só lê o portal.
+- Urbano: ITBI Online › Pesquisa pelo protocolo (#protocoloDeclaracao). Situações vistas: Aguardando análise, Deferido (botão `button#download` na coluna Guia), Indeferido (motivo na coluna Justificativa).
+- Rural: Protocolo › Pesquisa de Processos (pública): #numeroProcesso, #exercicio, #documento (CNPJ do cartório; se não achar, CPF do login do portal), #buscar. A guia vem numa ocorrência "Guia anexa" com clipe.
+- Deferido/guia: baixa e anexa como "Guia de pagamento". Indeferido: registra o motivo e para de olhar. Se não conseguir baixar, avisa para baixar à mão.
+- Botões: "Consultar guia agora" e "Já enviei à mão: informar protocolo" (o robô passa a acompanhar e não envia de novo).
+- O clique real em "Download" e no clipe ainda não foi feito pelo robô: o primeiro caso real confirma.

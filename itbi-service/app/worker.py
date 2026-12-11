@@ -10,6 +10,7 @@ Retomada e duplicidade:
 import logging
 import threading
 import time
+from pathlib import Path
 import traceback
 
 from . import armazenamento, db, regras
@@ -212,7 +213,91 @@ def _protocolo_na_ficha(con, pid, ficha, res_decls, job):
     db.atualizar(con, pid, resultado=res)
 
 
-TAREFAS = {"extrair": tarefa_extrair, "executar": tarefa_executar}
+def _protocolo_unico(p):
+    protos = [x.get("protocolo") for x in (p.get("resultado") or {}).get("declaracoes") or [] if x.get("protocolo")]
+    return protos[0] if len(protos) == 1 else None
+
+
+def _eh_rural(p):
+    decls = (p.get("revisado") or {}).get("declaracoes") or []
+    return any((d.get("imovel") or {}).get("cadastro") == "Imóvel rural" for d in decls)
+
+
+def tarefa_consultar_guia(job):
+    """Olha no portal se a guia saiu. Se saiu, baixa e anexa no processo. Só LÊ o portal."""
+    pid = job["processo_id"]
+    con = db.conectar()
+    try:
+        p = db.obter(con, pid)
+        proto = _protocolo_unico(p) if p else None
+        if not p or p["estado"] != db.ENVIADO or not proto:
+            return
+        rural = _eh_rural(p)
+        if any(d["tipo"] == "guia" for d in db.documentos(con, pid)):
+            return
+        if cfg.MODO_PORTAL == "simulacao":
+            return
+        from playwright.sync_api import sync_playwright
+        from .portal.automacao import abrir_navegador
+        evid = lambda nome, png: armazenamento.salvar_evidencia(pid, "guia_" + nome, png)
+        with sync_playwright() as pw:
+            nav = abrir_navegador(pw, cfg.PORTAL_HEADLESS or cfg.ARQ_INVISIVEL.exists())
+            ctx = nav.new_context(viewport={"width": 1400, "height": 1000}, locale="pt-BR", accept_downloads=True)
+            try:
+                ex = ExecutorPortal(ctx.new_page(), carregar_seletores(), evidencia=evid, aviso=lambda m: None)
+                r = (ex.consultar_processo_rural(proto, [cfg.RURAL_REQUERENTE_DOC, cfg.PORTAL_USUARIO]) if rural else ex.consultar_guia(proto))
+            finally:
+                ctx.close()
+                nav.close()
+        res = p.get("resultado") or {}
+        antes = (res.get("consulta_guia") or {}).get("situacao")
+        res["consulta_guia"] = {"situacao": r["situacao"], "justificativa": r["justificativa"], "observacoes": r["observacoes"], "quando": db.agora()}
+        db.atualizar(con, pid, resultado=res)
+        if r.get("guia_pdf"):
+            with db.transacao() as c2:
+                armazenamento.salvar_documento(c2, pid, "guia", f"guia_itbi_{proto}.pdf", r["guia_pdf"], "robô", "Guia de pagamento do ITBI (baixada do portal)")
+                db.registrar(c2, pid, "robô", None, None, f"Guia emitida ({r['situacao'] or 'Deferido'}): baixei do portal e anexei aqui.")
+        elif norm_situacao(r["situacao"]) == "DEFERIDO" or r.get("guia_no_portal"):
+            onde = "Protocolo › Pesquisa de Processos" if rural else "ITBI Online › Pesquisa"
+            if not (res.get("consulta_guia") or {}).get("avisou_baixar"):
+                db.registrar(con, pid, "robô", None, None, f"A guia saiu, mas não consegui baixar sozinho. Baixe no portal ({onde}) e anexe aqui.")
+                res["consulta_guia"]["avisou_baixar"] = True
+                db.atualizar(con, pid, resultado=res)
+        elif r["situacao"] != antes:
+            extra = f" Motivo: {r['justificativa']}" if r["justificativa"] else ""
+            db.registrar(con, pid, "robô", None, None, f"Situação na prefeitura: {r['situacao'] or '?'}.{extra}")
+    finally:
+        con.close()
+
+
+def norm_situacao(s):
+    from .extracao.util import norm
+    return norm(s or "").strip()
+
+
+def agendar_consultas_guia():
+    """Põe na fila a consulta dos processos enviados que ainda não têm guia (dias úteis, 8h–18h)."""
+    from datetime import datetime
+    agora = datetime.now()
+    if agora.weekday() >= 5 or not (8 <= agora.hour < 18):
+        return 0
+    n = 0
+    with db.transacao() as con:
+        for r in con.execute("SELECT * FROM processos WHERE estado=?", (db.ENVIADO,)).fetchall():
+            p = db.linha_processo(r)
+            if not _protocolo_unico(p):
+                continue
+            cg = (p.get("resultado") or {}).get("consulta_guia") or {}
+            if norm_situacao(cg.get("situacao")) in ("INDEFERIDO", "CONCLUIDO") or cg.get("avisou_baixar"):
+                continue      # indeferida / concluída / guia já avisada: para de olhar até alguém resolver
+            if con.execute("SELECT 1 FROM documentos WHERE processo_id=? AND tipo='guia'", (p["id"],)).fetchone():
+                continue
+            db.enfileirar(con, p["id"], "consultar_guia")
+            n += 1
+    return n
+
+
+TAREFAS = {"extrair": tarefa_extrair, "executar": tarefa_executar, "consultar_guia": tarefa_consultar_guia}
 
 
 def rodar_um():
@@ -248,9 +333,15 @@ def limpar_antigos():
     con = db.conectar()
     try:
         for r in con.execute("SELECT id FROM processos WHERE estado IN (?,?) AND atualizado_em < ?", (db.ENVIADO, db.CANCELADO, corte)).fetchall():
-            if con.execute("SELECT COUNT(*) n FROM documentos WHERE processo_id=? AND caminho<>''", (r["id"],)).fetchone()["n"]:
-                armazenamento.apagar_processo_arquivos(r["id"])
-                con.execute("UPDATE documentos SET caminho='' WHERE processo_id=?", (r["id"],))
+            docs = con.execute("SELECT id, caminho FROM documentos WHERE processo_id=? AND caminho<>'' AND tipo<>'guia'", (r["id"],)).fetchall()
+            if docs:     # a guia de pagamento fica; o resto (escritura, matrícula, prints) sai
+                for d in docs:
+                    try:
+                        Path(d["caminho"]).unlink(missing_ok=True)
+                    except OSError:
+                        pass
+                armazenamento.apagar_evidencias(r["id"])
+                con.execute("UPDATE documentos SET caminho='' WHERE processo_id=? AND tipo<>'guia'", (r["id"],))
                 db.registrar(con, r["id"], "sistema", None, None, f"Arquivos apagados (retenção de {cfg.RETER_DIAS} dias).")
     finally:
         con.close()
@@ -259,7 +350,14 @@ def limpar_antigos():
 def loop():
     log.info("worker iniciado")
     ultima_limpeza = 0
+    ultima_consulta = 0
     while not _parar.is_set():
+        if cfg.CONSULTA_GUIA_HORAS and time.time() - ultima_consulta > cfg.CONSULTA_GUIA_HORAS * 3600:
+            ultima_consulta = time.time()
+            try:
+                agendar_consultas_guia()
+            except Exception:
+                log.error("agendar consultas falhou: %s", mascarar(traceback.format_exc()))
         if time.time() - ultima_limpeza > 86400:
             ultima_limpeza = time.time()
             try:

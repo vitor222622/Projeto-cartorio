@@ -1,12 +1,14 @@
 """API do serviço ITBI (o site chama estes endereços com o mesmo login da planilha)."""
 import io
 import logging
+import re
 from functools import wraps
 
 from flask import Flask, g, jsonify, request, send_file
 
 from . import armazenamento, auth, db, regras, seguranca
 from .config import cfg
+from .extracao.util import so_digitos
 from .seguranca import chave_configurada, configurar_logs, mascarar
 
 log = logging.getLogger("itbi.api")
@@ -111,6 +113,7 @@ def criar_app():
             "protocolos": [x.get("protocolo") for x in res.get("declaracoes") or [] if x.get("protocolo")],
             "pendencias": (p.get("validacao") or {}).get("erros"),
             "guia": bool(p.get("_tem_guia")),
+            "situacao_portal": (res.get("consulta_guia") or {}).get("situacao") or "",
         }
 
     # ───────── rotas ─────────
@@ -337,6 +340,37 @@ def criar_app():
             processo_ou_404(con, pid)
             db.mudar_estado(con, pid, db.CANCELADO, g.u["usuario"], (request.get_json(silent=True) or {}).get("motivo") or "Cancelado")
             con.execute("UPDATE jobs SET status='cancelado' WHERE processo_id=? AND status='pendente'", (pid,))
+            return jsonify(ok=True, processo=db.obter(con, pid))
+
+    @app.route("/processos/<pid>/consultar_guia", methods=["POST", "OPTIONS"])
+    @logado(PODE_ESCREVER)
+    def consultar_guia(pid):
+        with db.transacao() as con:
+            p = processo_ou_404(con, pid)
+            if p["estado"] != db.ENVIADO:
+                raise Falha("estado", "Só dá para consultar a guia depois que a declaração foi enviada.", 409)
+            db.enfileirar(con, pid, "consultar_guia")
+            db.registrar(con, pid, g.u["usuario"], None, None, "Consulta da guia no portal pedida.")
+            return jsonify(ok=True, processo=db.obter(con, pid))
+
+    @app.route("/processos/<pid>/protocolo_manual", methods=["POST", "OPTIONS"])
+    @logado(PODE_ESCREVER)
+    def protocolo_manual(pid):
+        """A declaração foi enviada À MÃO no portal: guarda o protocolo para o robô acompanhar a guia (e não enviar de novo)."""
+        bruto = str((request.get_json(silent=True) or {}).get("protocolo") or "").strip()
+        m = re.fullmatch(r"(\d{1,7})\s*/\s*(\d{4})", bruto)      # rural: processo 50370/2026
+        proto = f"{int(m.group(1))}/{m.group(2)}" if m else so_digitos(bruto)
+        if not m and not (6 <= len(proto) <= 20):
+            raise Falha("validation", "Digite o protocolo como aparece no portal (ex.: 20261210140139, ou 50370/2026 no rural).")
+        with db.transacao() as con:
+            p = processo_ou_404(con, pid)
+            if p["estado"] in (db.ENVIADO, db.CANCELADO, db.EXECUTANDO, db.PRONTO_PARA_EXECUTAR, db.EXTRAINDO, db.RECEBIDO, db.VERIFICAR_MANUALMENTE):
+                raise Falha("estado", "Não dá para informar o protocolo neste momento.", 409)
+            if con.execute("SELECT 1 FROM processos WHERE id<>? AND resultado LIKE ?", (pid, f'%"{proto}"%')).fetchone():
+                raise Falha("duplicado", "Este protocolo já está em outro processo.", 409)
+            res = {"declaracoes": [{"protocolo": proto, "enviado": True, "manual": True}], "modo": "manual"}
+            db.mudar_estado(con, pid, db.ENVIADO, g.u["usuario"], f"Enviado À MÃO no portal. Protocolo informado: {proto}", resultado=res, modo="real", etapa_portal="fim")
+            db.enfileirar(con, pid, "consultar_guia")
             return jsonify(ok=True, processo=db.obter(con, pid))
 
     @app.route("/processos/<pid>/excluir", methods=["POST", "OPTIONS"])

@@ -89,6 +89,7 @@ class Config:
         self.WORKER_INTERVALO_S = float(e.get("WORKER_INTERVALO_S", "2"))
         self.LEASE_S = _int("LEASE_S", 600)                     # job sem sinal de vida por 10 min volta para a fila
         self.MAX_TENTATIVAS = _int("MAX_TENTATIVAS", 3)
+        self.CONSULTA_GUIA_HORAS = _int("CONSULTA_GUIA_HORAS", 3)    # de quanto em quanto tempo o robô olha se a guia saiu (0 = desliga)
         self.RETER_DIAS = _int("RETER_DIAS", 180)               # documentos de processos encerrados são apagados depois disso
 
         self.MODO_LOCAL = _bool("MODO_LOCAL", False)         # rodando num computador do cartório

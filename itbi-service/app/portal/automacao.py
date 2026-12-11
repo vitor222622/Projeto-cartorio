@@ -415,6 +415,117 @@ class ExecutorPortal:
         self.etapa("confirmado", "Declaração confirmada no portal")
         return {"protocolo": m.group(1) if m else "", "mensagem": trecho}
 
+    # ───────── consulta: a guia do ITBI já saiu? (ITBI Online › Pesquisa) — só lê, nunca envia nada ─────────
+    def consultar_guia(self, protocolo, ja_logado=False):
+        """Devolve {"situacao", "justificativa", "observacoes", "guia_pdf": bytes|None}."""
+        if not ja_logado:
+            self.login(cfg.PORTAL_USUARIO, cfg.PORTAL_SENHA)
+        self.etapa("consulta", f"Consultando a declaração {protocolo} no portal")
+        url = _url(self.S["rotas"]["pesquisa_itbi"])
+        if self.page.url.split("#")[-1].strip("/") == self.S["rotas"]["pesquisa_itbi"]:
+            self.page.reload(wait_until="domcontentloaded", timeout=self.t)
+        else:
+            self.page.goto(url, wait_until="domcontentloaded", timeout=self.t)
+        self.preencher("guia.protocolo", protocolo)
+        self.achar("guia.pesquisar").click()
+        limite = time.time() + self.t / 1000
+        linha = None
+        while time.time() < limite:
+            self.page.wait_for_timeout(500)
+            if norm("Nenhuma declaração encontrada") in norm(self.texto_tela()):
+                self.foto("consulta_nao_encontrada")
+                return {"situacao": "Não encontrada", "justificativa": "", "observacoes": "", "guia_pdf": None}
+            rows = self.page.locator(".dx-data-row")
+            if rows.count():
+                linha = rows.first
+                break
+        if linha is None:
+            self.foto("consulta_sem_resposta")
+            raise ErroPortal("A pesquisa da declaração não respondeu.")
+        cab = [c.strip() for c in self.page.locator(".dx-header-row td").all_inner_texts()]
+        cel = [c.strip() for c in linha.locator("td").all_inner_texts()]
+        col = lambda nome: next((cel[i] for i, c in enumerate(cab) if norm(c) == norm(nome) and i < len(cel)), "")
+        if so_digitos(col("Protocolo DTI")) != so_digitos(protocolo):
+            self.foto("consulta_outro_protocolo")
+            raise DivergenciaPortal(f"A pesquisa mostrou outra declaração ({col('Protocolo DTI')}).")
+        res = {"situacao": col("Situação"), "justificativa": re.sub(r"\s+", " ", col("Justificativa")),
+               "observacoes": re.sub(r"\s+", " ", col("Observações")), "guia_pdf": None}
+        self.foto("consulta_resultado")
+        botao = self.achar("guia.download", linha, espera_ms=1500, obrigatorio=False)
+        if botao is not None:
+            res["guia_pdf"] = self._baixar_pdf(botao)
+        return res
+
+    def consultar_processo_rural(self, processo, documentos):
+        """Protocolo › Pesquisa de Processos (não precisa de login). processo = '50370/2026'.
+        documentos = CNPJ do cartório e, se não achar, o CPF da tabeliã."""
+        m = re.match(r"\s*(\d+)\s*/\s*(\d{4})", processo or "")
+        if not m:
+            raise DivergenciaPortal(f"Número de processo inválido: {processo}")
+        num, ano = m.groups()
+        url = _url(self.S["rotas"]["pesquisa_processo"])
+        for doc in [d for d in documentos if d]:
+            self.etapa("consulta", f"Consultando o processo {num}/{ano} no portal")
+            if self.page.url.split("#")[-1].strip("/") == self.S["rotas"]["pesquisa_processo"]:
+                self.page.reload(wait_until="domcontentloaded", timeout=self.t)
+            else:
+                self.page.goto(url, wait_until="domcontentloaded", timeout=self.t)
+            self.preencher("rural_pesq.numero", num)
+            self.preencher("rural_pesq.exercicio", ano)
+            self.preencher("rural_pesq.documento", doc)
+            self.achar("rural_pesq.buscar").click()
+            limite = time.time() + self.t / 1000
+            tela = ""
+            while time.time() < limite:
+                self.page.wait_for_timeout(500)
+                self.checar_desafio()
+                tela = self.texto_tela()
+                if "Situação do processo:" in tela or norm("não encontrado") in norm(tela) or norm("nenhum processo") in norm(tela):
+                    break
+            ms = re.search(r"Situação do processo:\s*([^\n]+)", tela)
+            if not ms:
+                continue      # tenta o outro documento (exceção: processo aberto com o CPF da tabeliã)
+            ocorr = []
+            for r in self.page.locator(".dx-data-row").all():
+                cel = [c.strip() for c in r.locator("td").all_inner_texts()]
+                tem_anexo = r.locator("i.fa-paperclip").count() > 0
+                txt = " | ".join(c for c in cel if c)
+                ocorr.append({"texto": re.sub(r"\s+", " ", txt)[:400], "anexo": tem_anexo})
+            self.foto("consulta_processo")
+            res = {"situacao": ms.group(1).strip(), "justificativa": "", "observacoes": "", "guia_pdf": None, "ocorrencias": ocorr[:10]}
+            guia = next((i for i, o in enumerate(ocorr) if o["anexo"] and "GUIA" in norm(o["texto"])), None)
+            if guia is not None:
+                res["guia_no_portal"] = ocorr[guia]["texto"]
+                clipe = self.page.locator(".dx-data-row").nth(guia).locator("i.fa-paperclip").first
+                res["guia_pdf"] = self._baixar_pdf(clipe)
+                if res["guia_pdf"] is None:
+                    self.foto("guia_rural_depois_do_clique")
+            return res
+        self.foto("processo_nao_encontrado")
+        return {"situacao": "Não encontrado", "justificativa": "", "observacoes": "", "guia_pdf": None}
+
+    def _baixar_pdf(self, botao):
+        """O botão pode baixar o arquivo ou abrir o PDF numa aba nova: trata os dois."""
+        try:
+            with self.page.expect_download(timeout=20000) as dl:
+                botao.click()
+            caminho = dl.value.path()
+            return Path(caminho).read_bytes()
+        except Exception:
+            pass
+        try:
+            with self.page.context.expect_page(timeout=15000) as nova:
+                botao.click()
+            aba = nova.value
+            aba.wait_for_load_state("load", timeout=self.t)
+            r = self.page.context.request.get(aba.url)
+            aba.close()
+            if r.ok and r.body()[:5] == b"%PDF-":
+                return r.body()
+        except Exception as e:
+            log.warning("não consegui baixar a guia: %s", e)
+        return None
+
     # ───────── imóvel RURAL: Protocolo › Abertura de Processos ─────────
     def executar_rural(self, anexos, enviar=False, ja_logado=False):
         if not ja_logado:
