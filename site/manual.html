@@ -7,6 +7,8 @@ h1{font-size:1.4rem;margin:0 0 2px;color:#003c5c}h2{font-size:1rem;margin:18px 0
 p,ul,ol{margin:4px 0}li{margin:2px 0}.sub{color:#5a6a73;margin:0 0 8px}
 .pz{display:inline-block;padding:1px 10px;border-radius:99px;border:1px solid;font-weight:700;font-size:.85rem}
 .a{background:#d8e7f4;color:#103f69;border-color:#a9c7e2}.y{background:#fbeeb4;color:#664600;border-color:#e4cd8c}.o{background:#fcd9b6;color:#7a3300;border-color:#f0b27a}.r{background:#f6c9c3;color:#7a1409;border-color:#e08a80}.g{background:#ebe8de;color:#46535c;border-color:#d1cbb9}
+.caixa{background:#f3f6f5;border-left:3px solid #b08a3e;padding:6px 10px;margin:6px 0}
+.ok{color:#17663f;font-weight:700}.nao{color:#a12a1d;font-weight:700}
 kbd{border:1px solid #b8b09a;border-bottom-width:2px;border-radius:4px;padding:0 6px;background:#fff;font:600 .85rem monospace}
 @media print{body{padding:0;font-size:11pt}@page{size:A4;margin:14mm}a{color:inherit;text-decoration:none}.nao-imprimir{display:none}}
 </style></head><body>
@@ -15,6 +17,13 @@ kbd{border:1px solid #b8b09a;border-bottom-width:2px;border-radius:4px;padding:0
 
 <h2>1. Entrar</h2>
 <p>Digite seu usuário e senha. O login vale por <b>12 horas</b> (o horário aparece no topo). No primeiro acesso o sistema pede para você <b>trocar a senha provisória</b> por uma só sua (mínimo 6 caracteres). Marque "manter conectado" só em computador do cartório.</p>
+<p>Depois de entrar aparece a <b>tela inicial</b>, com três cartões:</p>
+<ul>
+<li><b>Controle de Escrituras</b> (planilha da Alessandra): fichas, prazos e alertas. Mostra quantas escrituras existem e quantas estão com prazo vencido.</li>
+<li><b>ITBI automático</b>: o robô que lê a escritura e a matrícula e preenche o portal da prefeitura. Mostra se o robô está <span class="ok">ligado</span> ou desligado.</li>
+<li><b>ITBI de outros escreventes</b>: os ITBI do Rafael e da Daniela, que não vão para a planilha da Alessandra.</li>
+</ul>
+<p>Para voltar à tela inicial: botão <b>Início</b> (acima da tabela) ou clique no selo do cartório.</p>
 
 <h2>2. Cadastrar e acompanhar uma escritura</h2>
 <ol>
@@ -38,12 +47,67 @@ kbd{border:1px solid #b8b09a;border-bottom-width:2px;border-radius:4px;padding:0
 <h2>5. Relatórios e arquivos</h2>
 <ul><li><b>Relatório</b>: totais do mês, situação e prazos, com impressão.</li><li><b>Exportar CSV</b>: abre no Excel/Sheets exatamente o que está na tela.</li><li><b>Imprimir</b>: lista filtrada em PDF/papel.</li></ul>
 
-<h2>6. Se algo der errado</h2>
+<h2>6. ITBI automático — passo a passo</h2>
+<p class="caixa">O robô trabalha no <b>computador do cartório</b>. O botão "ITBI automático" só aparece quando ele está ligado nesse computador (veja o item 9).</p>
+<ol>
+<li>Clique em <b>ITBI automático › Novo processo de ITBI</b>. Também dá para abrir pela ficha: botão <b>ITBI automático</b> no topo da janela da escritura.</li>
+<li>Escolha <b>de quem é o ITBI</b> (escrevente): <b>Alessandra</b>, <b>Rafael</b> ou <b>Daniela</b>. É obrigatório.</li>
+<li>Digite a <b>ficha</b> e anexe a <b>escritura</b> e a <b>matrícula atualizada</b> (PDF, até 10 MB cada). Clique em <b>Enviar e ler os documentos</b>.</li>
+<li>Em alguns segundos aparece a <b>Conferência dos dados lidos</b>. Confira cada campo com o documento. Campos com fundo <b>amarelo</b> são os que o robô teve menos certeza; embaixo de cada campo aparece de onde ele tirou a informação.</li>
+<li>Regras que o robô já segue sozinho:
+  <ul>
+  <li>O <b>1º comprador</b> da escritura vem marcado como <b>principal</b> (dá para trocar).</li>
+  <li>Se a escritura não diz a porcentagem e há mais de um comprador, ele divide em <b>partes iguais</b> (Código Civil, art. 1.315). Confira — casados na separação de bens costumam precisar da fração escrita para o registro.</li>
+  <li><b>Tipo de instrumento</b>: ESCRITURA. <b>Alíquota</b>: Normal (se a escritura citar financiamento, ele avisa).</li>
+  <li><b>Imóvel urbano</b> vai pelo ITBI Online; <b>imóvel rural</b> vai por Protocolo › Abertura de Processos. Ele decide pelo campo "Cadastro do imóvel".</li>
+  <li>Matrícula vale até <b>90 dias</b>. Vendedor que ainda não aparece na matrícula ou no cadastro da prefeitura é só <b>aviso</b> (o imóvel pode não ter passado para o nome dele).</li>
+  </ul></li>
+<li>Resolva as <span class="nao">pendências</span> (em vermelho) e clique em <b>Concluir conferência</b>.</li>
+<li>Clique em <b>Testar no portal (sem enviar)</b>. O robô entra no portal, preenche tudo, anexa os documentos e <b>para antes de confirmar</b>. Confira os <b>prints</b> de cada etapa no processo.</li>
+<li><b>Enviar de verdade</b>: só para administrador, só depois de um teste, e é preciso digitar <b>ENVIAR</b>. (Este botão só aparece se o envio real estiver ligado no robô.)</li>
+</ol>
+
+<h2>7. Depois do envio: protocolo e guia</h2>
+<ul>
+<li>O robô confere o <b>valor total</b> na janela "Confirmação de valores declarados" antes de confirmar e lê o <b>protocolo</b> que o portal mostra.</li>
+<li><b>ITBI da Alessandra</b>: o robô coloca o protocolo sozinho na <b>coluna PROTOCOLO da ficha</b> e sugere a data limite (1 mês). Se a ficha já tiver protocolo, ele <b>não mexe</b> e só avisa.</li>
+<li><b>A guia</b>: em dias úteis, das 8h às 18h, a cada 3 horas, o robô olha no portal se a guia saiu.
+  <ul>
+  <li><b>Deferido</b>: baixa a guia e anexa no processo ("Guia de pagamento").</li>
+  <li><b>Indeferido</b>: escreve no histórico o <b>motivo</b> que a prefeitura deu.</li>
+  <li>Se a guia saiu mas ele não conseguiu baixar, avisa para baixar à mão.</li>
+  </ul></li>
+<li>Botão <b>Consultar guia agora</b>: não precisa esperar as 3 horas.</li>
+<li>Botão <b>＋ Anexar guia de pagamento (PDF)</b>: para anexar a guia você mesmo.</li>
+<li>Botão <b>Já enviei à mão: informar protocolo</b>: se você mandou a declaração direto no portal, digite o protocolo (ex.: 20261210140139, ou 50370/2026 no rural). O robô passa a acompanhar a guia e <b>não deixa enviar de novo</b>.</li>
+<li>Administrador pode <b>Excluir</b> um processo na lista (apaga os PDFs, prints e o histórico <b>só no robô</b>; a planilha e o portal não mudam).</li>
+</ul>
+
+<h2>8. ITBI de outros escreventes</h2>
+<p>Quando o escrevente é <b>Rafael</b> ou <b>Daniela</b>, o ITBI <b>não vai para a planilha</b> da Alessandra. Ele fica guardado no cartão <b>ITBI de outros escreventes</b> (tela inicial), com ficha, escrevente, situação, protocolo e a coluna <b>Guia</b> (✓ anexada, Deferido, Indeferido ou aguardando). Dá para filtrar por escrevente.</p>
+
+<h2>9. O robô no computador do cartório</h2>
+<p>Os arquivos ficam na pasta <b>WEB_CARTÓRIO › itbi-service › windows</b>:</p>
+<ul>
+<li><b>iniciar</b>: liga o robô com a janela preta (use quando quiser ver mensagens de erro).</li>
+<li><b>iniciar_escondido</b>: liga o robô sem a janela preta.</li>
+<li><b>iniciar_com_o_windows</b>: faz o robô ligar sozinho (escondido) quando o computador liga. Basta rodar uma vez.</li>
+<li><b>parar_robo</b>: desliga o robô.</li>
+<li><b>navegador_invisivel_ligar</b> / <b>navegador_invisivel_desligar</b>: o robô trabalha sem abrir o Chrome na tela (bom para apresentação) ou mostrando o Chrome (dia a dia). Não precisa reiniciar.</li>
+</ul>
+<p class="caixa"><b>Certificado digital</b>: se o portal pedir "Selecione um certificado", o robô escolhe sozinho o da Ana Paula (se ele existir no computador). Se não existir, ele segue com usuário e senha.<br>
+<b>Senha do portal e envio real</b> ficam só no arquivo <b>.env</b> desse computador (abrir com o Bloco de Notas). Guarde uma cópia desse arquivo em lugar seguro: sem ele os PDFs guardados não abrem.</p>
+
+<h2>10. Se algo der errado</h2>
 <ul>
 <li><b>"Outra pessoa alterou esta escritura"</b>: veja a tabela valor atual × o que você digitou e escolha manter o seu ou carregar o atual.</li>
 <li><b>"Sem sincronizar"</b> no rodapé: a internet caiu; os dados na tela continuam, e ele volta sozinho.</li>
 <li><b>Esqueceu a senha</b>: peça a um administrador (botão Usuários → Nova senha).</li>
 <li>No celular, use "Adicionar à tela inicial" do navegador para instalar como aplicativo.</li>
+<li><b>Não aparece o botão "ITBI automático"</b> (ou o cartão diz "Robô desligado"): ligue o robô no computador do cartório (<b>iniciar</b>) e aperte <kbd>Ctrl</kbd>+<kbd>F5</kbd> no site. Se o Chrome perguntar sobre <b>rede local</b>, clique em <b>Permitir</b>.</li>
+<li><b>Processo "Falhou"</b>: leia o motivo no <b>Histórico do processo</b> e os prints. Corrija e clique em Testar de novo. Se não entender, mande um print do histórico.</li>
+<li><b>"Verificar manualmente"</b>: o sistema caiu bem na hora de confirmar. Abra o portal e veja se a declaração foi registrada <b>antes</b> de tentar de novo.</li>
+<li><b>Mudou algo no robô e não apareceu?</b> Feche a janela do robô (ou <b>parar_robo</b>), ligue de novo e aperte <kbd>Ctrl</kbd>+<kbd>F5</kbd> no site.</li>
 </ul>
 <p class="sub">Atalhos: <kbd>/</kbd> busca · <kbd>N</kbd> nova · <kbd>Ctrl</kbd>+<kbd>S</kbd> salvar · <kbd>Esc</kbd> fechar · <kbd>?</kbd> ajuda.</p>
 </body></html>
