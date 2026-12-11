@@ -1,6 +1,8 @@
 """API do serviço ITBI (o site chama estes endereços com o mesmo login da planilha)."""
+import base64
 import io
 import logging
+import threading
 import re
 from functools import wraps
 
@@ -8,7 +10,7 @@ from flask import Flask, g, jsonify, request, send_file
 
 from . import armazenamento, auth, db, regras, seguranca
 from .config import cfg
-from .extracao.util import so_digitos
+from .extracao.util import norm as norm_txt, so_digitos
 from .seguranca import chave_configurada, configurar_logs, mascarar
 
 log = logging.getLogger("itbi.api")
@@ -20,6 +22,9 @@ class Falha(Exception):
     def __init__(self, code, msg, status=400):
         super().__init__(msg)
         self.code, self.status = code, status
+
+
+_trava_cnd = threading.Lock()   # uma certidão por vez
 
 
 def criar_app():
@@ -408,6 +413,35 @@ def criar_app():
         if not ok:
             raise Falha("planilha", msg, 502)
         return jsonify(ok=True, mensagem=msg)
+
+    @app.route("/debitos", methods=["POST", "OPTIONS"])
+    @logado(PODE_ESCREVER)
+    def debitos():
+        """Gera uma certidão de débitos NOVA no portal (só imóvel urbano) e devolve a situação. Não guarda dados pessoais."""
+        insc = so_digitos((request.get_json(silent=True) or {}).get("inscricao"))
+        if not (3 <= len(insc) <= 12):
+            raise Falha("validation", "Digite a inscrição municipal (cadastro do imóvel), só números.")
+        if cfg.MODO_PORTAL == "simulacao":
+            return jsonify(ok=True, certidao="0/0000", situacao="Negativa", emissao="", validade="", contribuinte="(simulação)", debitos="NEGATIVO")
+        from playwright.sync_api import sync_playwright
+        from .portal.automacao import ExecutorPortal, abrir_navegador, carregar_seletores
+        with _trava_cnd:
+            with sync_playwright() as pw:
+                nav = abrir_navegador(pw, True)
+                ctx = nav.new_context(viewport={"width": 1400, "height": 1000}, locale="pt-BR", accept_downloads=True)
+                try:
+                    r = ExecutorPortal(ctx.new_page(), carregar_seletores(), evidencia=lambda n, png: None, aviso=lambda m: None).consultar_debitos(insc)
+                except Exception as e:
+                    raise Falha("portal", f"Não consegui gerar a certidão: {str(e)[:200]}", 502)
+                finally:
+                    ctx.close()
+                    nav.close()
+        pdf = r.pop("pdf", None)
+        r["pdf_base64"] = base64.b64encode(pdf).decode() if pdf else ""
+        sit = norm_txt(r["situacao"])
+        r["debitos"] = "POSI/NEG" if "EFEITO" in sit else "POSITIVO" if "POSITIVA" in sit else "NEGATIVO" if "NEGATIVA" in sit else ""
+        log.info("certidão de débitos gerada (%s)", r["situacao"])
+        return jsonify(ok=True, **r)
 
     @app.route("/processos/<pid>/excluir", methods=["POST", "OPTIONS"])
     @logado({"admin"})

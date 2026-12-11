@@ -5,7 +5,8 @@
   "declaracao": "itbi-online/declaracao",
   "abertura_processo": "stpProcessos/abertura",
   "pesquisa_itbi": "itbi-online/pesquisa",
-  "pesquisa_processo": "stpProcessos/pesquisa"
+  "pesquisa_processo": "stpProcessos/pesquisa",
+  "certidao_negativa": "stmCertidaoNegativa/certidaoNegativa"
  },
  "login.usuario": {
   "status": "conferido",
@@ -692,6 +693,55 @@
   "tentativas": [
    {
     "css": "#numeroInscricao"
+   }
+  ]
+ },
+ "cnd._obs": "Certidões › Certidão Negativa De Débito (pública, conferida 11/12/2026): inscrição → aparece Contribuinte, Finalidades, Nome/CPF-CNPJ do requerente e o 'Histórico de certidões emitidas' (Certidão | Situação | Emissão | Finalidade | Validade). Gerar nova certidão põe a nova na 1ª linha. Situações vistas: Negativa, Valor venal personalizada.",
+ "cnd.cadastro": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#cadastro-selecao-contribuinte"
+   }
+  ]
+ },
+ "cnd.inscricao": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#nrInscricaoMunicipal"
+   }
+  ]
+ },
+ "cnd.finalidade": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#finalidades"
+   }
+  ]
+ },
+ "cnd.nome": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#nmRequerente"
+   }
+  ]
+ },
+ "cnd.documento": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#cpfCnpjRequerente"
+   }
+  ]
+ },
+ "cnd.gerar": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#gerar-nova-certidao"
    }
   ]
  }

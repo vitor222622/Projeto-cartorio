@@ -457,6 +457,54 @@ class ExecutorPortal:
             res["guia_pdf"] = self._baixar_pdf(botao)
         return res
 
+    def consultar_debitos(self, inscricao):
+        """Certidões › Certidão Negativa De Débito (não precisa de login): gera uma certidão NOVA (a situação muda todo dia)
+        e devolve a 1ª linha do histórico: {"certidao","situacao","emissao","validade","contribuinte"}."""
+        insc = so_digitos(inscricao)
+        if not insc:
+            raise DivergenciaPortal("Informe a inscrição municipal (cadastro do imóvel).")
+        self.etapa("cnd", f"Gerando certidão de débitos da inscrição {insc}")
+        self.page.goto(_url(self.S["rotas"]["certidao_negativa"]), wait_until="domcontentloaded", timeout=self.t)
+        self.escolher("cnd.cadastro", "Imóvel urbano")
+        self.preencher("cnd.inscricao", insc)
+        self.page.keyboard.press("Tab")
+        self.achar("cnd.finalidade", espera_ms=self.t)        # aparece quando o portal acha o imóvel
+        tela = self.texto_tela()
+        mc = re.search(r"Contribuinte:\s*([^\n]+)", tela)
+        antes = self._linhas_cnd()
+        self.escolher("cnd.finalidade", cfg.CND_FINALIDADE)
+        self.preencher("cnd.nome", cfg.CND_REQUERENTE_NOME, conferir="texto")
+        self.preencher("cnd.documento", cfg.RURAL_REQUERENTE_DOC)
+        self.page.keyboard.press("Tab")
+        pdf = None
+        try:      # o portal baixa o PDF da certidão ao gerar (visto em 11/12/2026: abriu "Salvar como")
+            with self.page.expect_download(timeout=30000) as dl:
+                self.achar("cnd.gerar").click()
+            pdf = Path(dl.value.path()).read_bytes()
+        except Exception:
+            pass
+        limite = time.time() + max(self.t, 45000) / 1000
+        while time.time() < limite:
+            self.page.wait_for_timeout(700)
+            self.checar_desafio()
+            linhas = self._linhas_cnd()
+            if linhas and (not antes or linhas[0][0] != antes[0][0]):
+                c = linhas[0]
+                self.foto("certidao_gerada")
+                return {"certidao": c[0], "situacao": c[1], "emissao": c[2], "validade": c[4] if len(c) > 4 else "",
+                        "contribuinte": mc.group(1).strip() if mc else "", "pdf": pdf if pdf and pdf[:5] == b"%PDF-" else None}
+        self.foto("certidao_sem_resposta")
+        raise ErroPortal("O portal não mostrou a certidão nova.")
+
+    def _linhas_cnd(self):
+        """Linhas do 'Histórico de certidões emitidas' (tabela simples: Certidão | Situação | Emissão | Finalidade | Validade)."""
+        out = []
+        for r in self.page.locator("table.table tr").all():
+            cel = [c.strip() for c in r.locator("td").all_inner_texts()]
+            if len(cel) >= 3 and re.match(r"\d+/\d{4}", cel[0]):
+                out.append(cel)
+        return out
+
     def checar_ja_pedido(self, inscricao, enviar):
         """Antes de declarar: o ITBI deste imóvel já foi pedido (até à mão)? Pesquisa pela inscrição em ITBI Online › Pesquisa.
         - declaração recente 'Aguardando análise' ou 'Deferido' → no envio real PARA (seria pedido em dobro); no teste só avisa;

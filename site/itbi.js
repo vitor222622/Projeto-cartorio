@@ -96,6 +96,7 @@
   const aviso = (txt, tipo) => h('div', { class: tipo === 'ok' ? 'cred' : 'aviso', role: 'alert' }, h('span', { text: txt }));
   const podeEscrever = () => CFG && CFG.eu && CFG.eu.perfil !== 'leitor';
   const ESCREVENTES = ['Alessandra', 'Rafael', 'Daniela'];
+  const podeEscreverSite = () => !/leitor/i.test(($('userPerfil') || {}).textContent || '');
   let escreventePadrao = '';
   const ehAdmin = () => CFG && CFG.eu && CFG.eu.perfil === 'admin';
   const chipEstado = p => h('span', { class: 'chip ' + (COR[p.estado] || 'st-outro'), text: p.rotulo_estado || p.estado });
@@ -444,6 +445,29 @@
         const comGuia = r.processos.find(p => p.guia);
         if (comGuia && t.isConnected) sub.append(h('button', { class: 'btn small primary', type: 'button', text: 'Guia de pagamento (PDF)', title: 'Abrir a guia do ITBI baixada pelo robô', onclick: () => abrirGuia(comGuia.id) }));
       }).catch(() => {});
+    }).observe($('modalRoot'), { childList: true, subtree: true });
+    // DÉBITOS: botão ao lado do campo, na ficha (nova ou existente). Gera uma certidão NOVA no portal e preenche o campo.
+    new MutationObserver(() => {
+      const campo = document.querySelector('#modalRoot #f_debitos');
+      if (!campo || campo.dataset.cnd || !ligado || !podeEscreverSite()) return;
+      campo.dataset.cnd = '1';
+      const caixa = campo.closest('.campo') || campo.parentNode;
+      const insc = h('input', { type: 'text', inputmode: 'numeric', placeholder: 'Inscrição (cadastro municipal)', 'aria-label': 'Inscrição municipal do imóvel', style: 'max-width:210px' });
+      const msg = h('div', { class: 'dica', 'aria-live': 'polite' });
+      const bt = h('button', { class: 'btn small', type: 'button', text: 'Consultar na prefeitura' });
+      bt.addEventListener('click', async () => {
+        const n = insc.value.replace(/\D/g, '');
+        if (!n) { msg.textContent = 'Digite a inscrição municipal do imóvel (urbano).'; insc.focus(); return; }
+        bt.disabled = true; msg.textContent = 'Gerando certidão nova no portal… (até 1 minuto)';
+        try {
+          const r = await api('/debitos', { method: 'POST', body: { inscricao: n } });
+          if (r.debitos) { campo.value = r.debitos; campo.dispatchEvent(new Event('input', { bubbles: true })); campo.dispatchEvent(new Event('change', { bubbles: true })); }
+          msg.replaceChildren(...['Certidão ' + r.certidao + ': ', h('b', { text: r.situacao || '?' }), (r.validade ? ' · válida até ' + r.validade : '') + (r.contribuinte ? ' · ' + r.contribuinte : '') + (r.debitos ? ' — campo preenchido, clique em Salvar.' : ''),
+            r.pdf_base64 ? h('button', { class: 'btn small', type: 'button', text: 'Abrir certidão (PDF)', style: 'margin-left:6px', onclick: () => {
+              const b = Uint8Array.from(atob(r.pdf_base64), c => c.charCodeAt(0)); window.open(URL.createObjectURL(new Blob([b], { type: 'application/pdf' })), '_blank', 'noopener'); } }) : null].filter(Boolean));
+        } catch (e) { msg.textContent = e.message; } finally { bt.disabled = false; }
+      });
+      caixa.append(h('div', { class: 'linha', style: 'gap:6px;margin-top:6px;flex-wrap:wrap' }, insc, bt), msg);
     }).observe($('modalRoot'), { childList: true, subtree: true });
     // indeferidos da Alessandra: anota o motivo em Observações da ficha (com o login de quem está usando o site)
     const anotar = async () => {

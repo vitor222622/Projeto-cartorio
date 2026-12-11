@@ -408,3 +408,15 @@ def test_trava_de_pedido_em_dobro(cli, ambiente, monkeypatch, portal_url, situac
     assert d["processo"]["estado"] == esperado, d["eventos"][-1]
     if esperado == "FALHA":
         assert "já foi pedido" in d["eventos"][-1]["mensagem"]
+
+
+@pytest.mark.parametrize("cnd,esperado", [("Negativa", "NEGATIVO"), ("Positiva", "POSITIVO"), ("Positiva com efeito de negativa", "POSI/NEG")])
+def test_consulta_debitos(cli, ambiente, monkeypatch, portal_url, cnd, esperado):
+    monkeypatch.setenv("PORTAL_URL", portal_url + "?cnd=" + cnd.replace(" ", "+") + "#/")
+    monkeypatch.setenv("MODO_PORTAL", "portal")
+    ambiente.recarregar()
+    assert cli.post("/debitos", json={"inscricao": "80674"}, headers=LEITOR).status_code == 403
+    r = cli.post("/debitos", json={"inscricao": "80674"}, headers=EDITOR)
+    assert r.status_code == 200, r.json
+    assert r.json["situacao"] == cnd and r.json["debitos"] == esperado and r.json["certidao"] == "102943/2026"
+    assert r.json["pdf_base64"]
