@@ -303,6 +303,17 @@
         return h('tr', {}, h('td', {}, rad), h('td', {}, inp(c, 'nome', { 'aria-label': 'Nome' })), h('td', {}, inp(c, 'documento', { 'aria-label': 'CPF/CNPJ', class: 'mono' })),
           h('td', {}, inp(c, 'percentual', { 'aria-label': 'Percentual', inputmode: 'decimal', class: 'pct' }), e ? h('small', { class: 'itbi-ev' + (e.confianca < 0.8 ? ' baixa' : ''), title: e.trecho || '', text: 'pág. ' + (e.pagina || '?') }) : null),
           h('td', {}, pode ? h('button', { class: 'btn small danger', type: 'button', text: 'Remover', onclick: () => { d.compradores.splice(j, 1); desenhar(); } }) : null));
+      }).flatMap((tr, j) => {
+        // endereço do comprador (da escritura): o robô só usa se o CPF não tiver cadastro na prefeitura
+        const c = d.compradores[j]; c.endereco = c.endereco || {};
+        const en = c.endereco, cheio = en.logradouro && en.numero && en.bairro && en.cep && en.cidade && en.uf;
+        const det = h('details', { class: 'itbi-end' }, h('summary', { text: 'Endereço do comprador ' + (cheio ? '✓' : '(incompleto)') + ' — usado só se ele não tiver cadastro na prefeitura' }),
+          h('div', { class: 'grade' },
+            campo('Logradouro', inp(en, 'logradouro')), campo('Número', inp(en, 'numero')), campo('Complemento', inp(en, 'complemento')),
+            campo('Bairro', inp(en, 'bairro')), campo('CEP', inp(en, 'cep', { inputmode: 'numeric', placeholder: '00000-000' })),
+            campo('Cidade', inp(en, 'cidade')), campo('UF', inp(en, 'uf', { maxlength: '2', placeholder: 'PR' })),
+            campo('E-mail (vazio = e-mail do cartório)', inp(en, 'email')), campo('Telefone', inp(en, 'telefone'))));
+        return [tr, h('tr', { class: 'itbi-end-linha' }, h('td', { colspan: '5' }, det))];
       }));
       desenhar();
       return h('fieldset', { class: 'grupo' }, h('h3', { text: d.rotulo || 'Declaração' }),

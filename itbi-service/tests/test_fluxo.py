@@ -420,3 +420,23 @@ def test_consulta_debitos(cli, ambiente, monkeypatch, portal_url, cnd, esperado)
     assert r.status_code == 200, r.json
     assert r.json["situacao"] == cnd and r.json["debitos"] == esperado and r.json["certidao"] == "102943/2026"
     assert r.json["pdf_base64"]
+
+
+def test_comprador_sem_cadastro_e_cadastrado_com_dados_da_escritura(cli, ambiente, monkeypatch, portal_url):
+    monkeypatch.setenv("PORTAL_URL", portal_url + "?sem_cadastro=1#/")
+    ambiente.recarregar()
+    pid = abrir(cli)
+    def sem_endereco(d):
+        for c in d["declaracoes"][0]["compradores"]:
+            c["endereco"] = {}
+    conferir(cli, pid, sem_endereco)
+    d = _executar_teste(cli, pid)
+    assert d["processo"]["estado"] == "FALHA" and "não tem cadastro na prefeitura" in d["eventos"][-1]["mensagem"]
+    def com_endereco(d):
+        for c in d["declaracoes"][0]["compradores"]:
+            c["endereco"] = {"logradouro": "Rua Carlos Drummond de Andrade", "numero": "1132", "bairro": "Jardim Coopagro",
+                             "cep": "85903-430", "cidade": "Toledo", "uf": "PR", "complemento": ""}
+    conferir(cli, pid, com_endereco)
+    d = _executar_teste(cli, pid)
+    assert d["processo"]["estado"] == "AGUARDANDO_CONFIRMACAO", d["eventos"][-1]
+    assert any("cadastrando com os dados da escritura" in e["mensagem"] for e in d["eventos"])

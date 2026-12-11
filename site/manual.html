@@ -66,6 +66,7 @@ kbd{border:1px solid #b8b09a;border-bottom-width:2px;border-radius:4px;padding:0
   <li><b>Imóvel urbano</b> vai pelo ITBI Online; <b>imóvel rural</b> vai por Protocolo › Abertura de Processos. Ele decide pelo campo "Cadastro do imóvel".</li>
   <li>Matrícula vale até <b>90 dias</b>. Vendedor que ainda não aparece na matrícula ou no cadastro da prefeitura é só <b>aviso</b> (o imóvel pode não ter passado para o nome dele).</li>
   </ul></li>
+<li><b>Comprador sem cadastro na prefeitura</b>: o portal pede nome, e-mail, endereço, CEP, estado e município. O robô preenche com o <b>endereço da escritura</b> (cada comprador tem a linha "Endereço do comprador" na conferência; confira). E-mail vazio = e-mail do cartório; complemento vazio = "-".</li>
 <li>Resolva as <span class="nao">pendências</span> (em vermelho) e clique em <b>Concluir conferência</b>.</li>
 <li>Clique em <b>Testar no portal (sem enviar)</b>. O robô entra no portal, preenche tudo, anexa os documentos e <b>para antes de confirmar</b>. Confira os <b>prints</b> de cada etapa no processo.</li>
 <li><b>Trava contra pedido em dobro</b>: antes de preencher, o robô pesquisa a inscrição em ITBI Online › Pesquisa. Se já existir declaração dos últimos 120 dias <b>aguardando análise ou deferida</b>, no envio de verdade ele <b>para e não envia</b> (no teste só avisa). Se a anterior foi <b>indeferida</b>, ele só avisa e segue.</li>

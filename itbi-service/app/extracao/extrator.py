@@ -47,8 +47,9 @@ def resolver_percentuais(compradores, fracao):
 
 
 def _comprador(c):
+    e = {k: v for k, v in (c.get("endereco") or {}).items() if not k.startswith("_")}
     return {"nome": c.get("nome", ""), "documento": c.get("documento", ""), "tipo": c.get("tipo", ""),
-            "percentual": c.get("percentual") or "", "principal": False}
+            "percentual": c.get("percentual") or "", "principal": False, "endereco": e}
 
 
 def ler_documentos(caminho_escritura, caminho_matricula):

@@ -31,3 +31,6 @@
 #btnItbi{border-color:var(--tinta)}
 @media (max-width:760px){.itbi table.usr{font-size:.78rem}.itbi-barra input[type=search]{max-width:none;flex:1}#btnItbi{flex:1 1 100%}}
 .modal-h .sub .btn{font-family:var(--sans)}
+.itbi-end summary{cursor:pointer;font-size:.82rem;color:var(--texto-2);padding:2px 0}
+.itbi-end .grade{margin:8px 0 4px}
+.itbi-end-linha td{border-top:0;padding-top:0}

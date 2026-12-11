@@ -744,5 +744,21 @@
     "css": "#gerar-nova-certidao"
    }
   ]
+ },
+ "comprador.cadastro_novo": {
+  "status": "conferido",
+  "_obs": "conferido 11/12/2026: CPF sem cadastro na prefeitura → a janela pede Nome completo, Telefone, E-mail, Logradouro, Número, Bairro, Complemento, Cep, Estado (select por extenso: PARANA) e Município (habilita depois do Estado)",
+  "campos": {
+   "nome": "#nome",
+   "telefone": "#telefone",
+   "email": "#email",
+   "logradouro": "#logradouro",
+   "numero": "#numero",
+   "bairro": "#bairro",
+   "complemento": "#complemento",
+   "cep": "#cep",
+   "uf": "#uf",
+   "municipio": "#municipio"
+  }
  }
 }

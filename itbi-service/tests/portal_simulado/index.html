@@ -98,13 +98,30 @@ function modalComprador() {
    <button id="button-close" class="btn">Cancelar</button> <button id="button-clear" class="btn">Limpar</button> <button id="button-confirm" class="btn">Registrar</button></div></ngb-modal-window>`);
   document.body.append(m);
   m.querySelector('#button-close').onclick = () => m.remove();
+  // lupa: com ?sem_cadastro=1 o portal pede o cadastro completo (visto em 11/12/2026), senão mostra o nome como texto
+  m.querySelector('.btn-blue-normal').onclick = () => setTimeout(() => {
+    if (m.querySelector('#nome') || m.querySelector('.cad')) return;
+    const aqui = m.querySelector('label[for=percentRange]') || m.querySelector('#isPrincipal');
+    if (Q.get('sem_cadastro')) {
+      const f = el(`<div class="cad"><label for="model">Nome completo</label><input id="nome" placeholder="Ex: João Silva"><label>Telefone</label><input id="telefone">
+        <label>E-mail</label><input id="email"><label>Logradouro do comprador</label><input id="logradouro"><label>Número do comprador</label><input id="numero">
+        <label>Bairro do comprador</label><input id="bairro"><label>Complemento do comprador</label><input id="complemento"><label>Cep do comprador</label><input id="cep">
+        <label>Estado</label><select id="uf"><option></option><option>PARA</option><option>PARANA</option><option>SAO PAULO</option></select>
+        <label>Município</label><select id="municipio" disabled></select></div>`);
+      aqui.before(f);
+      f.querySelector('#uf').onchange = e => setTimeout(() => { const mu = f.querySelector('#municipio'); mu.disabled = false;
+        mu.innerHTML = e.target.value === 'PARANA' ? '<option></option><option>CASCAVEL</option><option>TOLEDO</option>' : '<option></option><option>OUTRA</option>'; }, 400);
+    }
+  }, 300);
   m.querySelector('#button-confirm').onclick = () => {
     const d = m.querySelector('#documento').value.replace(/\D/g, ''), pc = m.querySelector('#percentualParticipacao');
     if (!d || !pc || !pc.value) return;
+    if (m.querySelector('#nome') && ['nome', 'email', 'logradouro', 'numero', 'bairro', 'complemento', 'cep', 'uf', 'municipio'].some(k => !m.querySelector('#' + k).value)) return;
     const pr = m.querySelector('#isPrincipal').checked;
     compradores.push({ d, p: pc.value, pr });
-    $('#tab tbody').append(el(`<table><tr><td>${pr ? '✓' : ''}</td><td>${d}</td><td>NOME DO CADASTRO</td><td></td><td>${pc.value}</td></tr></table>`).querySelector('tr'));
+    const linha = el(`<table><tr><td>${pr ? '✓' : ''}</td><td>${d}</td><td>NOME DO CADASTRO</td><td></td><td>${pc.value}</td></tr></table>`).querySelector('tr');
     m.remove();
+    setTimeout(() => $('#tab tbody').append(linha), 1200);   // o portal real atualiza a tabela depois de fechar a janela
   };
 }
 function modalAnexo() {

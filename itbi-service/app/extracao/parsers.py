@@ -66,6 +66,62 @@ RE_PLURAL_REPR = re.compile(r"(?:SEUS|SUAS)\s+(?:ADMINISTRADOR|SOCI|DIRETOR|PROC
 RE_REPRESENTANTE = re.compile(r"REPRESENTAD[OA]|PROCURADOR|NA PESSOA DE|POR SEU (?:SOCIO|ADMINISTRADOR|DIRETOR)|SOCI[OA][ -]ADMINISTRADOR|ASSISTID[OA]")
 
 
+UFS = {"AC": "ACRE", "AL": "ALAGOAS", "AP": "AMAPA", "AM": "AMAZONAS", "BA": "BAHIA", "CE": "CEARA", "DF": "DISTRITO FEDERAL",
+       "ES": "ESPIRITO SANTO", "GO": "GOIAS", "MA": "MARANHAO", "MT": "MATO GROSSO", "MS": "MATO GROSSO DO SUL", "MG": "MINAS GERAIS",
+       "PA": "PARA", "PB": "PARAIBA", "PR": "PARANA", "PE": "PERNAMBUCO", "PI": "PIAUI", "RJ": "RIO DE JANEIRO", "RN": "RIO GRANDE DO NORTE",
+       "RS": "RIO GRANDE DO SUL", "RO": "RONDONIA", "RR": "RORAIMA", "SC": "SANTA CATARINA", "SP": "SAO PAULO", "SE": "SERGIPE", "TO": "TOCANTINS"}
+_RE_RES = re.compile(r"(?:RESIDENTES?|DOMICILIAD[OA]S?|COM\s+SEDE|ESTABELECID[OA])\b[^;]{0,80}?\b(?:NA|NO|A|EM|AO|SITO|SITUAD[OA])\s+"
+                     r"((?:RUA|R\.|AVENIDA|AV\.?|TRAVESSA|RODOVIA|ESTRADA|ALAMEDA|PRACA|LINHA|VIA|SERVIDAO|CHACARA|SITIO|LOCALIDADE|COMUNIDADE|DISTRITO)\s[^,;]{2,90}?)\s*(?:,|;|$)\s*"
+                     r"(?:(?:N\s*[O°º.]*\s*:?\s*)?(\d[\d.]*\s?[A-Z]?\b|S\s*/\s*N)\b)?")
+_RE_COMPL = re.compile(r"\s*[-,]?\s*((?:APARTAMENTO|APTO?\.?|AP\.|CASA|SALA|BLOCO|BL\.|LOTE|FUNDOS|SOBRADO|TERREO|ANDAR|CONJUNTO|CJ\.)[^,;]{0,60})")
+_RE_BAIRRO = re.compile(r"\b(?:BAIRRO\s+|(?=JARDIM\s|JD\.?\s|VILA\s|PARQUE\s|CONJUNTO\s|LOTEAMENTO\s|RESIDENCIAL\s|CENTRO\b|DISTRITO\s|ZONA\s))([^,;]{2,60})")
+_RE_CIDADE = re.compile(r"\b(?:NESTA\s+CIDADE\s+(?:E\s+COMARCA\s+)?DE|NA\s+CIDADE\s+DE|NO\s+MUNICIPIO\s+DE|MUNICIPIO\s+DE|CIDADE\s+DE)\s+([A-Z][A-Z\s']{2,40}?)\s*(?:[-/,(]|\bESTADO\b)\s*(?:ESTADO\s+D[OAE]\s+)?([A-Z]{2}\b|[A-Z][A-Z ]{3,25})")
+_RE_CIDADE_EM = re.compile(r"\bEM\s+([A-Z][A-Z\s']{2,40}?)\s*[-/]\s*([A-Z]{2})\b")
+_RE_CEP = re.compile(r"CEP\s*(?:N\s*[O°º.]*)?\s*:?\s*(\d{2}\.?\d{3}\s*-?\s*\d{3})")
+_RE_EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+", re.I)
+_RE_FONE = re.compile(r"(?:TELEFONE|FONE|CELULAR|TEL\.?)\s*:?\s*(\(?\d{2}\)?\s*9?\s?\d{4}\s*-?\s*\d{4})")
+
+
+def endereco_parte(tx: Texto, ini, fim):
+    """Endereço de residência/sede escrito na qualificação da parte (para cadastrar o comprador no portal se ele não existir lá)."""
+    N, T = tx.N, tx.T
+    m = _RE_RES.search(N, ini, min(len(N), fim))
+    if not m:
+        return {}
+    limpa = lambda a, b: re.sub(r"\s+", " ", T[a:b]).strip(" ,.-")
+    tem_num = m.group(2) is not None and not re.match(r"S", N[m.start(2):m.end(2)])
+    e = {"logradouro": limpa(*m.span(1)), "numero": re.sub(r"\s", "", T[m.start(2):m.end(2)]).replace(".", "") if tem_num else "S/N",
+         "complemento": "", "bairro": "", "cep": "", "cidade": "", "uf": "", "telefone": "", "email": ""}
+    pos = m.end()
+    mc = _RE_COMPL.match(N, pos)
+    if mc:
+        e["complemento"] = limpa(*mc.span(1))
+        pos = mc.end()
+    cauda = min(len(N), pos + 260)
+    mb = _RE_BAIRRO.search(N, pos, cauda)
+    if mb:
+        e["bairro"] = limpa(mb.start(), mb.end(1)) if not N[mb.start():mb.start() + 6] == "BAIRRO" else limpa(*mb.span(1))
+    mcid = _RE_CIDADE.search(N, pos, cauda) or _RE_CIDADE_EM.search(N, pos, cauda)
+    if mcid:
+        e["cidade"] = limpa(*mcid.span(1))
+        u = N[mcid.start(2):mcid.end(2)].strip()
+        e["uf"] = u if u in UFS else next((k for k, v in sorted(UFS.items(), key=lambda kv: -len(kv[1])) if u == v or u.startswith(v + " ")), "")
+    mcep = _RE_CEP.search(N, m.start(), min(len(N), pos + 320))
+    if mcep:
+        d = so_digitos(mcep.group(1))
+        e["cep"] = d[:5] + "-" + d[5:] if len(d) == 8 else ""
+    regiao_t = T[m.start():min(len(T), pos + 320)]
+    me = _RE_EMAIL.search(T, ini, min(len(T), fim))
+    if me:
+        e["email"] = me.group(0).rstrip(".").lower()
+    mf = _RE_FONE.search(N, ini, min(len(N), fim))
+    if mf:
+        e["telefone"] = mf.group(1)
+    e["_pagina"] = tx.pagina(m.start())
+    e["_trecho"] = re.sub(r"\s+", " ", regiao_t[:220])
+    return e
+
+
 def pessoas_no_trecho(tx: Texto, ini, fim, papel):
     """Cada CPF/CNPJ rotulado no trecho vira uma pessoa; o nome é o último NOME EM MAIÚSCULAS antes dele."""
     out, limite, fim_parte, ultimo_papel = [], ini, ini, None
@@ -95,6 +151,10 @@ def pessoas_no_trecho(tx: Texto, ini, fim, papel):
         limite = m.end()
         if p_papel == papel:
             fim_parte = m.end()
+    # endereço: da pessoa até a próxima pessoa da MESMA parte (o cônjuge anuente costuma vir antes do "residentes e domiciliados")
+    for k, p in enumerate(out):
+        prox = next((q["_pos"] for q in out[k + 1:] if q["papel"] == p["papel"]), fim)
+        p["endereco"] = endereco_parte(tx, p["_fim"], max(prox, min(fim, p["_fim"] + 900)) if prox == fim else prox)
     # mesma pessoa citada duas vezes no mesmo trecho
     vistos, unicos = set(), []
     for p in out:

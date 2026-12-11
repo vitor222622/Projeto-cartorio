@@ -278,6 +278,11 @@ class ExecutorPortal:
         if b:
             b.click()
             self.page.wait_for_timeout(800)
+        # comprador SEM cadastro na prefeitura: a janela abre o formulário de cadastro → preenche com os dados da escritura
+        cad = self.S.get("comprador.cadastro_novo", {}).get("campos", {})
+        campo_nome = modal.locator(cad.get("nome", "#nome")) if cad else None
+        if campo_nome is not None and campo_nome.count() and campo_nome.first.is_visible() and not campo_nome.first.input_value().strip():
+            self._cadastrar_comprador(modal, c, cad)
         # o portal mostra o nome do cadastro como TEXTO ("Nome: FULANO Telefone: ...") depois da lupa
         atual = ""
         rx = (self.S.get("comprador.nome_texto") or {}).get("regex")
@@ -318,11 +323,60 @@ class ExecutorPortal:
         except Exception:
             self.foto("comprador_modal_nao_fechou")
             raise DivergenciaPortal(f"O portal não aceitou o comprador {c['nome']} (o formulário não fechou).")
-        # confere a linha na tabela
-        tabela = self.achar("comprador.tabela")
-        linhas = [norm(t) for t in tabela.locator("tr").all_inner_texts()]
-        if not any(doc in so_digitos(l) or doc.lstrip("0") in so_digitos(l) for l in linhas):
-            raise DivergenciaPortal(f"O comprador {c['nome']} não apareceu na tabela de compradores.")
+        # confere a linha na tabela (a tabela do portal se atualiza um pouco DEPOIS que a janela fecha)
+        limite = time.time() + self.t / 1000
+        while True:
+            tabela = self.achar("comprador.tabela")
+            linhas = [norm(t) for t in tabela.locator("tr").all_inner_texts()]
+            if any(doc in so_digitos(l) or doc.lstrip("0") in so_digitos(l) or norm(c["nome"]) in l for l in linhas):
+                break
+            if time.time() > limite:
+                self.foto("comprador_fora_da_tabela")
+                raise DivergenciaPortal(f"O comprador {c['nome']} não apareceu na tabela de compradores.")
+            self.page.wait_for_timeout(500)
+
+    def _cadastrar_comprador(self, modal, c, cad):
+        from ..extracao.parsers import UFS
+        e = c.get("endereco") or {}
+        falta = [n for k, n in (("logradouro", "rua"), ("numero", "número"), ("bairro", "bairro"), ("cep", "CEP"), ("cidade", "cidade"), ("uf", "estado")) if not str(e.get(k) or "").strip()]
+        if falta:
+            self.foto("comprador_sem_cadastro")
+            raise DivergenciaPortal(f"{c['nome']} não tem cadastro na prefeitura e o portal pede o endereço. Falta: {', '.join(falta)}. "
+                                    "Preencha o endereço desse comprador na conferência e teste de novo.")
+        self.etapa("comprador_cadastro", f"{c['nome']} não tem cadastro na prefeitura: cadastrando com os dados da escritura")
+        def pre(k, v):
+            if v:
+                el = modal.locator(cad[k]).first
+                el.fill("")
+                el.fill(str(v))
+                el.dispatch_event("input")
+                el.dispatch_event("blur")
+        pre("nome", c["nome"])
+        pre("telefone", e.get("telefone"))
+        pre("email", e.get("email") or cfg.RURAL_CONTATO_EMAIL)     # escritura quase nunca tem e-mail: vai o do cartório
+        pre("logradouro", e.get("logradouro"))
+        pre("numero", e.get("numero"))
+        pre("bairro", e.get("bairro"))
+        pre("complemento", e.get("complemento") or "-")
+        pre("cep", e.get("cep"))
+        uf_nome = UFS.get(str(e.get("uf")).upper(), str(e.get("uf")))
+        uf = modal.locator(cad["uf"]).first
+        op = next((o for o in uf.locator("option").all_inner_texts() if norm(o) == norm(uf_nome)), None)
+        if not op:
+            raise DivergenciaPortal(f"Estado '{uf_nome}' não existe na lista do portal.")
+        uf.select_option(label=op)
+        mun = modal.locator(cad["municipio"]).first
+        limite = time.time() + self.t / 1000
+        alvo = None
+        while time.time() < limite and alvo is None:
+            self.page.wait_for_timeout(400)
+            if mun.is_enabled():
+                alvo = next((o for o in mun.locator("option").all_inner_texts() if norm(o) == norm(e.get("cidade"))), None)
+        if not alvo:
+            self.foto("comprador_municipio")
+            raise DivergenciaPortal(f"Município '{e.get('cidade')}' não apareceu na lista do portal para {uf_nome}.")
+        mun.select_option(label=alvo)
+        self.foto("comprador_cadastro_" + so_digitos(c["documento"])[-4:])
 
     def preencher_transacao(self, tr):
         self.etapa("transacao", "Preenchendo os dados da transação")
