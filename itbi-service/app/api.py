@@ -114,6 +114,9 @@ def criar_app():
             "pendencias": (p.get("validacao") or {}).get("erros"),
             "guia": bool(p.get("_tem_guia")),
             "situacao_portal": (res.get("consulta_guia") or {}).get("situacao") or "",
+            "justificativa_portal": (res.get("consulta_guia") or {}).get("justificativa") or "",
+            "consultado_em": (res.get("consulta_guia") or {}).get("quando") or "",
+            "obs_ficha": bool(res.get("obs_ficha")),
         }
 
     # ───────── rotas ─────────
@@ -153,6 +156,9 @@ def criar_app():
             if request.args.get("outros"):          # aba "ITBI de outros escreventes"
                 q += " AND COALESCE(escrevente,'Alessandra')<>?"
                 args.append(db.ESCREVENTE_PLANILHA)
+            if request.args.get("obs_pendentes"):   # indeferidos da Alessandra ainda não anotados na ficha
+                q += " AND estado=? AND COALESCE(escrevente,'Alessandra')=? AND ficha<>'' AND resultado LIKE '%Indeferido%'"
+                args += [db.ENVIADO, db.ESCREVENTE_PLANILHA]
             q += " ORDER BY atualizado_em DESC LIMIT 300"
             guias = {r["processo_id"] for r in con.execute("SELECT DISTINCT processo_id FROM documentos WHERE tipo='guia'")}
             out = []
@@ -160,6 +166,8 @@ def criar_app():
                 p = db.linha_processo(r)
                 p["_tem_guia"] = p["id"] in guias
                 out.append(resumo(p))
+            if request.args.get("obs_pendentes"):
+                out = [x for x in out if x["situacao_portal"] == "Indeferido" and not x["obs_ficha"]]
             return jsonify(ok=True, processos=out, escreventes=list(db.ESCREVENTES))
         finally:
             con.close()
@@ -372,6 +380,34 @@ def criar_app():
             db.mudar_estado(con, pid, db.ENVIADO, g.u["usuario"], f"Enviado À MÃO no portal. Protocolo informado: {proto}", resultado=res, modo="real", etapa_portal="fim")
             db.enfileirar(con, pid, "consultar_guia")
             return jsonify(ok=True, processo=db.obter(con, pid))
+
+    @app.route("/processos/<pid>/anotar_indeferido", methods=["POST", "OPTIONS"])
+    @logado(PODE_ESCREVER)
+    def anotar_indeferido(pid):
+        """Escreve o motivo do indeferimento nas Observações da ficha, com o login de quem está usando o site."""
+        from . import planilha
+        con = db.conectar()
+        try:
+            p = processo_ou_404(con, pid)
+        finally:
+            con.close()
+        cg = (p.get("resultado") or {}).get("consulta_guia") or {}
+        if cg.get("situacao") != "Indeferido" or (p.get("escrevente") or db.ESCREVENTE_PLANILHA) != db.ESCREVENTE_PLANILHA or not p.get("ficha"):
+            raise Falha("estado", "Nada para anotar neste processo.", 409)
+        quando_ = (cg.get("quando") or "")[:10]
+        data = "/".join(reversed(quando_.split("-"))) if quando_ else ""
+        protos = [x.get("protocolo") for x in (p.get("resultado") or {}).get("declaracoes") or [] if x.get("protocolo")]
+        texto = f"ITBI INDEFERIDO {data} (prot. {', '.join(protos)}): {(cg.get('justificativa') or 'sem motivo informado')[:300]}"
+        ok, msg = planilha.anotar_observacao(request.headers.get("Authorization", "")[7:], p["ficha"], texto)
+        with db.transacao() as con:
+            if ok:
+                res = p.get("resultado") or {}
+                res["obs_ficha"] = db.agora()
+                db.atualizar(con, pid, resultado=res)
+            db.registrar(con, pid, g.u["usuario"], None, None, msg)
+        if not ok:
+            raise Falha("planilha", msg, 502)
+        return jsonify(ok=True, mensagem=msg)
 
     @app.route("/processos/<pid>/excluir", methods=["POST", "OPTIONS"])
     @logado({"admin"})

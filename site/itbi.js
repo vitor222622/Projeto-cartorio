@@ -88,6 +88,16 @@
   const chipEstado = p => h('span', { class: 'chip ' + (COR[p.estado] || 'st-outro'), text: p.rotulo_estado || p.estado });
 
   // ───────────────────────── lista ─────────────────────────
+  async function abrirGuia(id) {
+    try {
+      const r = await api('/processos/' + id);
+      const g = r.documentos.filter(d => d.tipo === 'guia').pop();
+      if (!g) { toast('Este processo ainda não tem guia.', true); return; }
+      const b = await api('/processos/' + id + '/documentos/' + g.id, { blob: true });
+      window.open(URL.createObjectURL(b), '_blank', 'noopener');
+    } catch (e) { toast(e.message, true); }
+  }
+
   async function excluirProcesso(p, depois) {      // só admin: apaga do robô (PDFs, prints e histórico); planilha e portal não mudam
     const aviso = p.estado === 'ENVIADO' ? '\n\nATENÇÃO: este processo já foi ENVIADO à prefeitura. Excluir aqui NÃO cancela nada no portal.' : '';
     if (!confirm('Excluir o processo da ficha ' + (p.ficha || '—') + '?\nOs PDFs, prints e o histórico dele serão apagados do robô.' + aviso)) return;
@@ -416,7 +426,26 @@
       t.dataset.itbi = '1';
       const sub = t.parentNode.querySelector('.sub') || t.parentNode;
       sub.append(h('button', { class: 'btn small', type: 'button', text: 'ITBI automático', title: 'Processos de ITBI desta ficha', onclick: () => { escreventePadrao = 'Alessandra'; abrirPainel(m[1]); } }));
+      // guia de pagamento que o robô baixou: abre direto daqui
+      api('/processos?ficha=' + encodeURIComponent(m[1]) + '&escrevente=Alessandra').then(r => {
+        const comGuia = r.processos.find(p => p.guia);
+        if (comGuia && t.isConnected) sub.append(h('button', { class: 'btn small primary', type: 'button', text: 'Guia de pagamento (PDF)', title: 'Abrir a guia do ITBI baixada pelo robô', onclick: () => abrirGuia(comGuia.id) }));
+      }).catch(() => {});
     }).observe($('modalRoot'), { childList: true, subtree: true });
+    // indeferidos da Alessandra: anota o motivo em Observações da ficha (com o login de quem está usando o site)
+    const anotar = async () => {
+      if (!ligado || !token()) return;
+      try {
+        if (!CFG) CFG = await api('/config');
+        if (!podeEscrever()) return;
+        const r = await api('/processos?obs_pendentes=1');
+        for (const p of r.processos) {
+          try { await api('/processos/' + p.id + '/anotar_indeferido', { method: 'POST', body: {} }); toast('ITBI indeferido: motivo anotado nas Observações da ficha ' + p.ficha + '.'); }
+          catch (_) { /* tenta de novo na próxima vez */ }
+        }
+      } catch (_) {}
+    };
+    setTimeout(anotar, 8000); setInterval(anotar, 10 * 60000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', instalar); else instalar();
   window.ITBI = { abrir: abrirPainel, outros: () => { escreventePadrao = ''; abrirPainel('', 'outros'); } };   // tela inicial e testes

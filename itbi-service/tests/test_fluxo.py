@@ -367,3 +367,26 @@ def test_robo_baixa_guia_do_rural(cli, ambiente):
     d = detalhe(cli, pid)
     assert any(doc["tipo"] == "guia" for doc in d["documentos"]), d["eventos"][-3:]
     assert d["processo"]["resultado"]["consulta_guia"]["situacao"] == "Concluído"
+
+
+def test_indeferido_anota_na_ficha(cli, ambiente, monkeypatch, portal_url):
+    monkeypatch.setenv("PORTAL_URL", portal_url + "?guia=indeferido#/")
+    ambiente.recarregar()
+    pid = _enviado_manual(cli, "20261111085750")
+    rodar_fila()
+    pend = cli.get("/processos?obs_pendentes=1", headers=EDITOR).json["processos"]
+    assert [p["id"] for p in pend] == [pid]
+    r = cli.post(f"/processos/{pid}/anotar_indeferido", json={}, headers=EDITOR)
+    assert r.status_code == 200 and "ITBI INDEFERIDO" in r.json["mensagem"] and "81240" in r.json["mensagem"]
+    assert cli.get("/processos?obs_pendentes=1", headers=EDITOR).json["processos"] == []
+
+
+def test_anotar_observacao_sem_apagar(monkeypatch):
+    from app import planilha
+    from app.config import cfg
+    monkeypatch.setattr(cfg, "AUTH_MODO", "apps_script"); monkeypatch.setattr(cfg, "APPS_SCRIPT_URL", "x")
+    chamadas = []
+    monkeypatch.setattr(planilha, "_chamar", lambda c: {"ok": True, "linhas": [{"ficha": 46219, "observacoes": "cliente ligou"}]})
+    monkeypatch.setattr(planilha, "_editar", lambda tk, f, alt, base: chamadas.append((alt, base)) or {"ok": True})
+    ok, msg = planilha.anotar_observacao("tk", "46219", "ITBI INDEFERIDO 11/12/2026: motivo")
+    assert ok and chamadas == [({"observacoes": "cliente ligou | ITBI INDEFERIDO 11/12/2026: motivo"}, {"observacoes": "cliente ligou"})]

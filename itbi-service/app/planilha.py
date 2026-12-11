@@ -45,3 +45,32 @@ def gravar_protocolo(token, ficha, protocolo, hoje=None):
         return False, f"A planilha recusou ({j.get('message') or j.get('code') or 'erro'}). Coloque o protocolo {protocolo} na ficha {ficha} à mão."
     except Exception:
         return False, f"Não consegui falar com a planilha. Coloque o protocolo {protocolo} na ficha {ficha} à mão."
+
+
+def _chamar(corpo):
+    r = requests.post(cfg.APPS_SCRIPT_URL, data=json.dumps(corpo).encode(),
+                      headers={"Content-Type": "text/plain;charset=utf-8"}, timeout=60, allow_redirects=True)
+    return r.json()
+
+
+def anotar_observacao(token, ficha, texto):
+    """Acrescenta 'texto' nas Observações da ficha (sem apagar o que já está). Devolve (ok, mensagem)."""
+    if cfg.AUTH_MODO == "dev":
+        return True, f"[teste] Anotaria na ficha {ficha}: {texto}"
+    if not token or not cfg.APPS_SCRIPT_URL:
+        return False, "Sem login para falar com a planilha."
+    try:
+        j = _chamar({"action": "listar", "token": token})
+        linha = next((l for l in j.get("linhas") or [] if str(l.get("ficha") or "").strip() == str(ficha)), None)
+        if not j.get("ok") or linha is None:
+            return False, f"Não achei a ficha {ficha} na planilha."
+        atual = str(linha.get("observacoes") or "")
+        if texto in atual:
+            return True, f"A ficha {ficha} já tinha essa anotação."
+        novo = (atual.rstrip() + " | " if atual.strip() else "") + texto
+        e = _editar(token, ficha, {"observacoes": novo}, {"observacoes": atual})
+        if e.get("ok"):
+            return True, f"Anotado em Observações da ficha {ficha}."
+        return False, f"A planilha recusou ({e.get('message') or e.get('code') or 'erro'})."
+    except Exception:
+        return False, "Não consegui falar com a planilha."
