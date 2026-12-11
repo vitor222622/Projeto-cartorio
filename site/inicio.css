@@ -1,0 +1,41 @@
+/* v2.11 — Tela inicial */
+body.no-inicio .resumo, body.no-inicio .ferramentas, body.no-inicio #painelFiltros, body.no-inicio #ativos,
+body.no-inicio main.folha, body.no-inicio .rodape, body.no-inicio #painelLab { display:none !important }
+.inicio{flex:1;width:min(1080px,100% - 48px);margin:40px auto 56px}
+.ini-cab{margin:0 0 26px}
+.ini-ola{margin:0;font:600 2rem/1.15 var(--serif);color:var(--tinta)}
+.ini-sub{margin:6px 0 0;color:var(--texto-2);font-size:1rem}
+.ini-grade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.ini-cartao{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:10px;text-align:left;min-height:230px;padding:28px 28px 24px;
+  border-radius:14px;border:1px solid var(--linha);background:var(--branco);color:var(--texto);font:inherit;cursor:pointer;
+  box-shadow:var(--sombra-1);transition:transform .25s var(--sai),box-shadow .25s var(--sai),border-color .25s}
+.ini-cartao:hover{transform:translateY(-3px);box-shadow:var(--sombra-2);border-color:var(--latao)}
+.ini-cartao h2{margin:6px 0 0;font:600 1.4rem/1.2 var(--serif);color:var(--tinta)}
+.ini-cartao p{margin:0;color:var(--texto-2);max-width:42ch;line-height:1.5}
+.ini-ico{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;border:1.5px solid var(--latao);color:var(--latao-t)}
+.ini-ico svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ini-status{margin-top:auto;padding-top:14px;font-size:.84rem;font-weight:600;color:var(--texto-2)}
+.ini-status.ok{color:var(--ok)}
+.ini-status.ok::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:7px;vertical-align:1px}
+.ini-status.alerta{color:var(--erro)}
+/* o cartão da planilha é o principal: azul do selo com o guilloché do topo */
+.ini-principal{grid-row:span 2;min-height:482px;color:#fff;border-color:var(--tinta-esc);
+  background:var(--guilloche) right -40px bottom 24px/360px auto no-repeat,linear-gradient(160deg,var(--tinta) 0%,var(--tinta-esc) 100%)}
+.ini-principal h2{color:#fff;font-size:1.9rem}
+.ini-principal p{color:#cfdbe3}
+.ini-principal .ini-dono{color:var(--latao-c);font-weight:600;letter-spacing:.04em}
+.ini-principal .ini-ico{border-color:var(--latao-c);color:var(--latao-c);width:60px;height:60px}
+.ini-principal .ini-status{color:#fff;font-size:.95rem}
+.ini-principal .ini-status.alerta{color:#ffb4a8}
+.ini-principal:hover{border-color:var(--latao-c)}
+.ini-off .ini-ico{opacity:.55}
+#btnInicio svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.selo-badge{cursor:pointer}
+@media (max-width:760px){
+  .inicio{width:calc(100% - 28px);margin:22px auto 32px}
+  .ini-ola{font-size:1.6rem}
+  .ini-grade{grid-template-columns:1fr;gap:14px}
+  .ini-principal{grid-row:auto;min-height:260px;background-position:right -60px bottom -18px,0 0;background-size:300px auto,auto}
+  .ini-cartao{min-height:0;padding:22px}
+}
+@media (prefers-reduced-motion:reduce){.ini-cartao{transition:none}.ini-cartao:hover{transform:none}}

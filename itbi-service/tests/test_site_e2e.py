@@ -66,6 +66,7 @@ def test_tela_completa_teste_no_portal(servidor):
         expect(pg.get_by_text("MODO TESTE (nada é transmitido)")).to_be_visible()
         pg.get_by_role("button", name=re.compile("Novo processo")).click()
         pg.fill("#itbiFicha", "42802")
+        pg.select_option("#itbiEscrevente", "Alessandra")
         pg.set_input_files("#itbiEsc", "tests/fixtures/escritura_casal_5050.pdf")
         pg.set_input_files("#itbiMat", "tests/fixtures/matricula_45678.pdf")
         pg.get_by_role("button", name="Enviar e ler os documentos").click()
@@ -99,4 +100,30 @@ def test_leitor_so_consulta(servidor):
         pg.click("#btnItbi")
         expect(pg.get_by_text(re.compile("Nenhum processo ainda"))).to_be_visible()
         assert pg.get_by_role("button", name=re.compile("Novo processo")).count() == 0
+        b.close()
+
+
+def test_aba_outros_escreventes(servidor):
+    from playwright.sync_api import sync_playwright, expect
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        pg = b.new_page(viewport={"width": 1280, "height": 900})
+        erros = []
+        pg.on("pageerror", lambda e: erros.append(str(e)))
+        pg.goto(servidor + "#dev:ana:editor")
+        pg.click("#btnItbi")
+        pg.get_by_role("button", name=re.compile("Novo processo")).click()
+        pg.fill("#itbiFicha", "900")
+        pg.set_input_files("#itbiEsc", "tests/fixtures/escritura_casal_5050.pdf")
+        pg.set_input_files("#itbiMat", "tests/fixtures/matricula_45678.pdf")
+        pg.get_by_role("button", name="Enviar e ler os documentos").click()
+        expect(pg.get_by_text("Escolha de quem é o ITBI (escrevente).")).to_be_visible()   # obrigatório
+        pg.select_option("#itbiEscrevente", "Rafael")
+        pg.get_by_role("button", name="Enviar e ler os documentos").click()
+        expect(pg.get_by_text("Conferência dos dados lidos")).to_be_visible(timeout=30000)
+        pg.evaluate("window.ITBI.outros()")
+        expect(pg.get_by_text("ITBI do Rafael e da Daniela")).to_be_visible()
+        expect(pg.locator(".itbi-tab td", has_text="Rafael")).to_be_visible()
+        pg.screenshot(path="/tmp/itbi_outros.png")
+        assert erros == []
         b.close()

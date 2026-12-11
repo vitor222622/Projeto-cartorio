@@ -59,7 +59,7 @@
   // ───────────────────────── janela base ─────────────────────────
   let painel = null, timer = 0, CFG = null;
   function fechar() { clearTimeout(timer); if (painel) painel.remove(); painel = null; }
-  function abrirPainel(filtroFicha) {
+  function abrirPainel(filtroFicha, tela) {
     if (painel) fechar();
     const corpo = h('div', { class: 'modal-b itbi-corpo' });
     const sub = h('div', { class: 'sub' });
@@ -69,7 +69,7 @@
     painel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); fechar(); } else if (e.key !== 'Tab') e.stopPropagation(); });
     document.body.append(painel);
     painel.corpo = corpo; painel.sub = sub;
-    carregarConfig().then(() => telaLista(filtroFicha || ''));
+    carregarConfig().then(() => tela === 'outros' ? telaOutros() : telaLista(filtroFicha || ''));
   }
   async function carregarConfig() {
     try {
@@ -82,6 +82,8 @@
   }
   const aviso = (txt, tipo) => h('div', { class: tipo === 'ok' ? 'cred' : 'aviso', role: 'alert' }, h('span', { text: txt }));
   const podeEscrever = () => CFG && CFG.eu && CFG.eu.perfil !== 'leitor';
+  const ESCREVENTES = ['Alessandra', 'Rafael', 'Daniela'];
+  let escreventePadrao = '';
   const ehAdmin = () => CFG && CFG.eu && CFG.eu.perfil === 'admin';
   const chipEstado = p => h('span', { class: 'chip ' + (COR[p.estado] || 'st-outro'), text: p.rotulo_estado || p.estado });
 
@@ -103,9 +105,9 @@
       try {
         const r = await api('/processos' + (busca.value.trim() ? '?ficha=' + encodeURIComponent(busca.value.trim()) : ''));
         if (!r.processos.length) { lista.replaceChildren(h('p', { class: 'dica', text: busca.value ? 'Nenhum processo para esta ficha.' : 'Nenhum processo ainda. Clique em "Novo processo de ITBI".' })); return; }
-        lista.replaceChildren(h('table', { class: 'usr itbi-tab' }, h('thead', {}, h('tr', {}, ['Ficha', 'Situação', 'Tipo', 'Inscrição', 'Protocolo', 'Atualizado'].concat(ehAdmin() ? [''] : []).map(x => h('th', { text: x })))),
+        lista.replaceChildren(h('table', { class: 'usr itbi-tab' }, h('thead', {}, h('tr', {}, ['Ficha', 'Escrevente', 'Situação', 'Tipo', 'Inscrição', 'Protocolo', 'Atualizado'].concat(ehAdmin() ? [''] : []).map(x => h('th', { text: x })))),
           h('tbody', {}, r.processos.map(p => h('tr', { tabindex: '0', class: 'clicavel', onclick: () => telaProcesso(p.id), onkeydown: e => { if (e.key === 'Enter') telaProcesso(p.id); } },
-            h('td', { text: p.ficha || '—' }), h('td', {}, chipEstado(p)), h('td', { text: p.tipo_operacao === 'permuta' ? 'Permuta' : p.tipo_operacao === 'compra_venda' ? 'Compra e venda' : '—' }),
+            h('td', { text: p.ficha || '—' }), h('td', { text: p.escrevente || '' }), h('td', {}, chipEstado(p)), h('td', { text: p.tipo_operacao === 'permuta' ? 'Permuta' : p.tipo_operacao === 'compra_venda' ? 'Compra e venda' : '—' }),
             h('td', { class: 'mono', text: (p.inscricoes || []).filter(Boolean).join(' / ') || '—' }), h('td', { class: 'mono', text: (p.protocolos || []).join(', ') }), h('td', { text: quando(p.atualizado_em) }),
             ehAdmin() ? h('td', {}, h('button', { class: 'btn small danger', type: 'button', text: 'Excluir', title: 'Apagar este processo do robô (só administrador)',
               onclick: e => { e.stopPropagation(); excluirProcesso(p, ler); } })) : null)))));
@@ -116,18 +118,49 @@
   }
 
   // ───────────────────────── novo processo ─────────────────────────
+  // ───────────── aba: ITBI de outros escreventes (não vão para a planilha) ─────────────
+  async function telaOutros() {
+    clearTimeout(timer);
+    const lista = h('div', { class: 'itbi-lista' }, h('p', { class: 'estado-carregando', text: 'Carregando…' }));
+    const filtro = h('select', { 'aria-label': 'Escrevente' }, h('option', { value: '', text: 'Todos os escreventes' }),
+      ...ESCREVENTES.filter(n => n !== 'Alessandra').map(n => h('option', { value: n, text: n })));
+    const novo = podeEscrever() ? h('button', { class: 'btn primary', type: 'button', text: '＋ Novo ITBI', onclick: () => { escreventePadrao = filtro.value || ''; telaNovo(''); } }) : null;
+    painel.corpo.replaceChildren(
+      h('div', { class: 'itbi-barra' }, h('button', { class: 'btn small', type: 'button', text: '← Todos os processos', onclick: () => telaLista('') }), filtro,
+        h('button', { class: 'btn', type: 'button', text: 'Atualizar', onclick: () => ler() }), h('span', { class: 'grow' }), novo),
+      h('p', { class: 'dica', text: 'ITBI do Rafael e da Daniela: o protocolo e a guia ficam guardados aqui (não vão para a planilha da Alessandra).' }), lista);
+    filtro.addEventListener('change', ler);
+    async function ler() {
+      try {
+        const r = await api('/processos?outros=1' + (filtro.value ? '&escrevente=' + encodeURIComponent(filtro.value) : ''));
+        if (!r.processos.length) { lista.replaceChildren(h('p', { class: 'dica', text: 'Nenhum ITBI de outros escreventes ainda.' })); return; }
+        lista.replaceChildren(h('table', { class: 'usr itbi-tab' }, h('thead', {}, h('tr', {}, ['Ficha', 'Escrevente', 'Situação', 'Protocolo', 'Guia', 'Atualizado'].map(x => h('th', { text: x })))),
+          h('tbody', {}, r.processos.map(p => h('tr', { tabindex: '0', class: 'clicavel', onclick: () => telaProcesso(p.id), onkeydown: e => { if (e.key === 'Enter') telaProcesso(p.id); } },
+            h('td', { text: p.ficha || '—' }), h('td', { text: p.escrevente }), h('td', {}, chipEstado(p)),
+            h('td', { class: 'mono', text: (p.protocolos || []).join(', ') || '—' }),
+            h('td', { text: p.guia ? '✓ anexada' : p.estado === 'ENVIADO' ? 'falta anexar' : '—' }),
+            h('td', { text: quando(p.atualizado_em) }))))));
+        if (r.processos.some(p => EM_ANDAMENTO.includes(p.estado))) timer = setTimeout(ler, ATUALIZAR_MS * 2);
+      } catch (e) { lista.replaceChildren(aviso(e.message)); }
+    }
+    ler();
+  }
+
   function telaNovo(ficha) {
     clearTimeout(timer);
     const inFicha = h('input', { id: 'itbiFicha', type: 'text', inputmode: 'numeric', value: ficha, maxlength: '9', placeholder: 'ex.: 42802' });
+    const inEscr = h('select', { id: 'itbiEscrevente' }, h('option', { value: '', text: 'Escolha…' }), ...ESCREVENTES.map(n => h('option', { value: n, text: n })));
+    if (escreventePadrao) inEscr.value = escreventePadrao;
     const inEsc = h('input', { id: 'itbiEsc', type: 'file', accept: 'application/pdf' });
     const inMat = h('input', { id: 'itbiMat', type: 'file', accept: 'application/pdf' });
     const inAnx = h('input', { id: 'itbiAnx', type: 'file', accept: 'application/pdf', multiple: true });
     const erro = h('p', { class: 'erro', role: 'alert' });
     const enviar = h('button', { class: 'btn primary', type: 'button', text: 'Enviar e ler os documentos', onclick: async () => {
       erro.textContent = '';
+      if (!inEscr.value) { erro.textContent = 'Escolha de quem é o ITBI (escrevente).'; inEscr.focus(); return; }
       if (!inEsc.files[0] || !inMat.files[0]) { erro.textContent = 'Escolha a escritura e a matrícula (PDF).'; return; }
       if (inFicha.value && !/^\d{1,9}$/.test(inFicha.value.trim())) { erro.textContent = 'FICHA: só números.'; return; }
-      const fd = new FormData(); fd.append('ficha', inFicha.value.trim()); fd.append('escritura', inEsc.files[0]); fd.append('matricula', inMat.files[0]);
+      const fd = new FormData(); fd.append('ficha', inFicha.value.trim()); fd.append('escrevente', inEscr.value); fd.append('escritura', inEsc.files[0]); fd.append('matricula', inMat.files[0]);
       for (const f of inAnx.files) { fd.append('anexos', f); fd.append('descricoes', f.name.replace(/\.pdf$/i, '')); }
       enviar.disabled = true; enviar.textContent = 'Enviando…';
       try { const r = await api('/processos', { method: 'POST', body: fd }); toast('Documentos recebidos. Lendo…'); telaProcesso(r.processo.id); }
@@ -137,9 +170,10 @@
     painel.corpo.replaceChildren(
       h('button', { class: 'btn small', type: 'button', text: '← Voltar à lista', onclick: () => telaLista(ficha) }),
       h('fieldset', { class: 'grupo' }, h('h3', { text: 'Novo processo' }),
-        campo('Ficha (opcional)', inFicha, 'Liga o processo à escritura da planilha.'),
+        campo('De quem é o ITBI? (escrevente) *', inEscr, 'Alessandra: o protocolo vai para a planilha. Rafael e Daniela: fica guardado na aba "ITBI de outros escreventes".'),
+        campo('Ficha (opcional)', inFicha, 'Número da ficha do escrevente.'),
         campo('Escritura (PDF) *', inEsc), campo('Matrícula atualizada (PDF) *', inMat),
-        campo('Outros anexos (opcional)', inAnx, 'O portal também cita: comprovante de endereço, RG e CPF do comprador.')),
+        campo('Outros anexos (opcional)', inAnx)),
       erro, h('div', { class: 'itbi-acoes' }, enviar));
   }
 
@@ -346,7 +380,7 @@
   // ───────────────────────── botões no site ─────────────────────────
   function instalar() {
     if (!CONFIGURADO || $('btnItbi')) return;
-    const b = h('button', { id: 'btnItbi', class: 'btn hidden', type: 'button', title: 'Ler matrícula e escritura e preencher a declaração no portal da prefeitura', onclick: () => abrirPainel('') },
+    const b = h('button', { id: 'btnItbi', class: 'btn hidden', type: 'button', title: 'Ler matrícula e escritura e preencher a declaração no portal da prefeitura', onclick: () => { escreventePadrao = ''; abrirPainel(''); } },
       h('span', { text: 'ITBI automático' }));
     const nova = $('btnNova');
     if (nova && nova.parentNode) nova.parentNode.insertBefore(b, nova); else return;
@@ -368,9 +402,9 @@
       const m = /^Ficha\s+(\d+)/.exec(t.textContent.trim()); if (!m) return;
       t.dataset.itbi = '1';
       const sub = t.parentNode.querySelector('.sub') || t.parentNode;
-      sub.append(h('button', { class: 'btn small', type: 'button', text: 'ITBI automático', title: 'Processos de ITBI desta ficha', onclick: () => abrirPainel(m[1]) }));
+      sub.append(h('button', { class: 'btn small', type: 'button', text: 'ITBI automático', title: 'Processos de ITBI desta ficha', onclick: () => { escreventePadrao = 'Alessandra'; abrirPainel(m[1]); } }));
     }).observe($('modalRoot'), { childList: true, subtree: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', instalar); else instalar();
-  window.ITBI = { abrir: abrirPainel };   // para testes
+  window.ITBI = { abrir: abrirPainel, outros: () => { escreventePadrao = ''; abrirPainel('', 'outros'); } };   // tela inicial e testes
 })();

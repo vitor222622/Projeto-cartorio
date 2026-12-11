@@ -110,3 +110,8 @@ Login, pesquisa do imóvel, janela do comprador, dados da transação, anexos e 
 - Depois vem **"Declaração inserida com sucesso ... Procotolo nº 20261210140139"** (14 dígitos; o portal escreve "Procotolo").
 - O robô coloca o protocolo na **ficha** (coluna PROTOCOLO) pelo Apps Script, com o login de quem autorizou, e sugere a data limite (+1 mês) se estiver vazia. Nunca troca um protocolo que já esteja na ficha. Permuta (2 protocolos): à mão.
 - As opções dos campos do portal carregam depois da tela: o robô espera elas aparecerem.
+
+## Escreventes (11/12/2026)
+- Ao abrir um ITBI é obrigatório escolher o escrevente: Alessandra, Rafael ou Daniela (lista em `db.ESCREVENTES` e `ESCREVENTES` no itbi.js).
+- Só o ITBI da **Alessandra** vai para a planilha (protocolo na ficha). Rafael e Daniela: protocolo e guia ficam no robô, na aba **"ITBI de outros escreventes"** (cartão na tela inicial).
+- Os dados ficam no computador do robô (`itbi-service/dados`). Pendência: cópia de segurança automática (Google Drive).

@@ -23,8 +23,8 @@ def rodar_fila():
         pass
 
 
-def abrir(cli, esc="escritura_casal_5050.pdf", mat="matricula_45678.pdf", anexos=()):
-    files = {"escritura": (open(F + esc, "rb"), esc), "matricula": (open(F + mat, "rb"), mat), "ficha": "42802"}
+def abrir(cli, esc="escritura_casal_5050.pdf", mat="matricula_45678.pdf", anexos=(), escrevente="Alessandra"):
+    files = {"escritura": (open(F + esc, "rb"), esc), "matricula": (open(F + mat, "rb"), mat), "ficha": "42802", "escrevente": escrevente}
     if anexos:
         files["anexos"] = [(open(F + a, "rb"), a) for a in anexos]
     r = cli.post("/processos", data=files, headers=EDITOR, content_type="multipart/form-data")
@@ -55,7 +55,7 @@ def test_permissoes_e_validacao_upload(cli):
     r = cli.post("/processos", data={"ficha": "1"}, headers=LEITOR, content_type="multipart/form-data")
     assert r.status_code == 403
     r = cli.post("/processos", data={"escritura": (open(F + "escritura_casal_5050.pdf", "rb"), "a.pdf"),
-                                     "matricula": (open("tests/conftest.py", "rb"), "x.pdf")}, headers=EDITOR, content_type="multipart/form-data")
+                                     "matricula": (open("tests/conftest.py", "rb"), "x.pdf"), "escrevente": "Alessandra"}, headers=EDITOR, content_type="multipart/form-data")
     assert r.status_code == 400 and "não é um PDF" in r.json["message"]
 
 
@@ -293,3 +293,28 @@ def test_admin_exclui_processo(cli):
     assert cli.get(f"/processos/{pid}", headers=ADMIN).status_code == 404
     from app.config import cfg
     assert not (cfg.DOCS_DIR / pid).exists()
+
+
+def test_itbi_de_outro_escrevente_nao_vai_para_planilha(cli, ambiente, monkeypatch):
+    # sem escrevente: recusa
+    r = cli.post("/processos", data={"escritura": (open(F + "escritura_casal_5050.pdf", "rb"), "e.pdf"),
+                                     "matricula": (open(F + "matricula_45678.pdf", "rb"), "m.pdf"), "ficha": "1"},
+                 headers=EDITOR, content_type="multipart/form-data")
+    assert r.status_code == 400
+    pid = abrir(cli, escrevente="Rafael")
+    conferir(cli, pid)
+    _executar_teste(cli, pid)
+    from app.config import cfg
+    monkeypatch.setenv("AUTO_SUBMIT", "true")
+    cfg.recarregar()
+    cli.post(f"/processos/{pid}/executar", json={"modo": "real", "confirmacao": "ENVIAR"}, headers=ADMIN)
+    rodar_fila()
+    d = detalhe(cli, pid)
+    assert d["processo"]["estado"] == "ENVIADO"
+    assert any("ITBI de Rafael: o protocolo fica guardado aqui" in e["mensagem"] for e in d["eventos"])
+    assert not any("seria colocado na ficha" in e["mensagem"] for e in d["eventos"])
+    outros = cli.get("/processos?outros=1", headers=EDITOR).json["processos"]
+    assert [p["id"] for p in outros] == [pid] and outros[0]["escrevente"] == "Rafael" and outros[0]["guia"] is False
+    cli.post(f"/processos/{pid}/documentos", data={"arquivo": (open(F + "matricula_45678.pdf", "rb"), "guia.pdf"), "tipo": "guia"},
+             headers=EDITOR, content_type="multipart/form-data")
+    assert cli.get("/processos?outros=1", headers=EDITOR).json["processos"][0]["guia"] is True

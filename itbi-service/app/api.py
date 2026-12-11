@@ -104,12 +104,13 @@ def criar_app():
         decls = dados.get("declaracoes") or []
         res = p.get("resultado") or {}
         return {
-            "id": p["id"], "ficha": p["ficha"], "tipo_operacao": p["tipo_operacao"], "estado": p["estado"], "rotulo_estado": p["rotulo_estado"],
+            "id": p["id"], "ficha": p["ficha"], "escrevente": p.get("escrevente") or db.ESCREVENTE_PLANILHA, "tipo_operacao": p["tipo_operacao"], "estado": p["estado"], "rotulo_estado": p["rotulo_estado"],
             "criado_por": p["criado_por"], "criado_em": p["criado_em"], "atualizado_em": p["atualizado_em"], "modo": p.get("modo"),
             "inscricoes": [d.get("imovel", {}).get("inscricao") for d in decls],
             "compradores": sum(len(d.get("compradores") or []) for d in decls),
             "protocolos": [x.get("protocolo") for x in res.get("declaracoes") or [] if x.get("protocolo")],
             "pendencias": (p.get("validacao") or {}).get("erros"),
+            "guia": bool(p.get("_tem_guia")),
         }
 
     # ───────── rotas ─────────
@@ -143,8 +144,20 @@ def criar_app():
             if request.args.get("estado"):
                 q += " AND estado=?"
                 args.append(request.args["estado"])
-            q += " ORDER BY atualizado_em DESC LIMIT 200"
-            return jsonify(ok=True, processos=[resumo(db.linha_processo(r)) for r in con.execute(q, args)])
+            if request.args.get("escrevente"):
+                q += " AND escrevente=?"
+                args.append(request.args["escrevente"])
+            if request.args.get("outros"):          # aba "ITBI de outros escreventes"
+                q += " AND COALESCE(escrevente,'Alessandra')<>?"
+                args.append(db.ESCREVENTE_PLANILHA)
+            q += " ORDER BY atualizado_em DESC LIMIT 300"
+            guias = {r["processo_id"] for r in con.execute("SELECT DISTINCT processo_id FROM documentos WHERE tipo='guia'")}
+            out = []
+            for r in con.execute(q, args):
+                p = db.linha_processo(r)
+                p["_tem_guia"] = p["id"] in guias
+                out.append(resumo(p))
+            return jsonify(ok=True, processos=out, escreventes=list(db.ESCREVENTES))
         finally:
             con.close()
 
@@ -157,6 +170,9 @@ def criar_app():
         ficha = (request.form.get("ficha") or "").strip()[:20]
         if ficha and not ficha.isdigit():
             raise Falha("validation", "FICHA deve conter só números.")
+        escrevente = (request.form.get("escrevente") or "").strip()
+        if escrevente not in db.ESCREVENTES:
+            raise Falha("validation", "Escolha de quem é o ITBI (escrevente).")
         arquivos = [("escritura", f["escritura"], ""), ("matricula", f["matricula"], "")]
         descr = request.form.getlist("descricoes")
         for i, a in enumerate(f.getlist("anexos")):
@@ -165,7 +181,8 @@ def criar_app():
         for t, nome, dados, _ in lidos:
             armazenamento.validar_pdf(dados, nome)
         with db.transacao() as con:
-            pid = db.criar_processo(con, ficha, "", g.u["usuario"])
+            pid = db.criar_processo(con, ficha, "", g.u["usuario"], escrevente=escrevente)
+            db.registrar(con, pid, g.u["usuario"], None, None, f"ITBI de {escrevente}" + (" (vai para a planilha)" if escrevente == db.ESCREVENTE_PLANILHA else " (fica guardado aqui; não vai para a planilha)"))
             for t, nome, dados, d in lidos:
                 armazenamento.salvar_documento(con, pid, t, nome, dados, g.u["usuario"], d)
             db.enfileirar(con, pid, "extrair")

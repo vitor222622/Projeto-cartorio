@@ -191,6 +191,10 @@ def tarefa_executar(job):
 
 def _protocolo_na_ficha(con, pid, ficha, res_decls, job):
     from . import planilha, seguranca
+    esc = (db.obter(con, pid) or {}).get("escrevente") or db.ESCREVENTE_PLANILHA
+    if esc != db.ESCREVENTE_PLANILHA:
+        db.registrar(con, pid, "robô", None, None, f"ITBI de {esc}: o protocolo fica guardado aqui (aba 'ITBI de outros escreventes'), não vai para a planilha.")
+        return
     protos = [x.get("protocolo") for x in res_decls if x.get("protocolo")]
     if len(res_decls) != 1 or len(protos) != 1:
         db.registrar(con, pid, "robô", None, None, "Mais de uma declaração (ou protocolo não lido): coloque o(s) protocolo(s) na ficha à mão.")

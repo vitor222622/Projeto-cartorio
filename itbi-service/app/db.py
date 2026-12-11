@@ -66,7 +66,8 @@ CREATE TABLE IF NOT EXISTS processos (
   etapa_portal TEXT,      -- última etapa concluída no portal
   resultado TEXT,         -- JSON: protocolo, mensagens, evidências
   autorizado_por TEXT, autorizado_em TEXT,
-  vinculo TEXT            -- permuta: id do grupo das duas declarações
+  vinculo TEXT,           -- permuta: id do grupo das duas declarações
+  escrevente TEXT DEFAULT 'Alessandra'   -- de quem é o ITBI (só Alessandra vai para a planilha)
 );
 CREATE INDEX IF NOT EXISTS ix_proc_ficha ON processos(ficha);
 CREATE INDEX IF NOT EXISTS ix_proc_chave ON processos(chave);
@@ -120,6 +121,10 @@ def iniciar():
     con = conectar()
     try:
         con.executescript(ESQUEMA)
+        cols = {r["name"] for r in con.execute("PRAGMA table_info(processos)")}
+        if "escrevente" not in cols:   # banco antigo (antes de 11/12/2026): tudo era da Alessandra
+            con.execute("ALTER TABLE processos ADD COLUMN escrevente TEXT DEFAULT 'Alessandra'")
+            con.execute("UPDATE processos SET escrevente='Alessandra' WHERE escrevente IS NULL OR escrevente=''")
     finally:
         con.close()
 
@@ -146,11 +151,15 @@ def novo_id() -> str:
     return uuid.uuid4().hex[:16]
 
 
-def criar_processo(con, ficha, tipo_operacao, usuario, vinculo=None) -> str:
+ESCREVENTES = ("Alessandra", "Rafael", "Daniela")
+ESCREVENTE_PLANILHA = "Alessandra"     # só o ITBI dela vai para a planilha "Controle de escrituras"
+
+
+def criar_processo(con, ficha, tipo_operacao, usuario, vinculo=None, escrevente=ESCREVENTE_PLANILHA) -> str:
     pid = novo_id()
     con.execute(
-        "INSERT INTO processos (id, ficha, tipo_operacao, estado, criado_por, criado_em, atualizado_em, vinculo) VALUES (?,?,?,?,?,?,?,?)",
-        (pid, ficha or "", tipo_operacao or "", RECEBIDO, usuario, agora(), agora(), vinculo),
+        "INSERT INTO processos (id, ficha, tipo_operacao, estado, criado_por, criado_em, atualizado_em, vinculo, escrevente) VALUES (?,?,?,?,?,?,?,?,?)",
+        (pid, ficha or "", tipo_operacao or "", RECEBIDO, usuario, agora(), agora(), vinculo, escrevente),
     )
     registrar(con, pid, usuario, None, RECEBIDO, "Processo aberto")
     return pid
