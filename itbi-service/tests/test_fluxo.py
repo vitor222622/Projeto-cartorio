@@ -390,3 +390,21 @@ def test_anotar_observacao_sem_apagar(monkeypatch):
     monkeypatch.setattr(planilha, "_editar", lambda tk, f, alt, base: chamadas.append((alt, base)) or {"ok": True})
     ok, msg = planilha.anotar_observacao("tk", "46219", "ITBI INDEFERIDO 11/12/2026: motivo")
     assert ok and chamadas == [({"observacoes": "cliente ligou | ITBI INDEFERIDO 11/12/2026: motivo"}, {"observacoes": "cliente ligou"})]
+
+
+@pytest.mark.parametrize("situacao,esperado", [("aguardando", "FALHA"), ("indeferido", "ENVIADO")])
+def test_trava_de_pedido_em_dobro(cli, ambiente, monkeypatch, portal_url, situacao, esperado):
+    monkeypatch.setenv("PORTAL_URL", portal_url + f"?ja_pedido={situacao}#/")
+    monkeypatch.setenv("AUTO_SUBMIT", "true")
+    ambiente.recarregar()
+    pid = abrir(cli)
+    conferir(cli, pid)
+    _executar_teste(cli, pid)
+    d = detalhe(cli, pid)
+    assert any("já existe declaração" in e["mensagem"] or "INDEFERIDA" in e["mensagem"] for e in d["eventos"])
+    cli.post(f"/processos/{pid}/executar", json={"modo": "real", "confirmacao": "ENVIAR"}, headers=ADMIN)
+    rodar_fila()
+    d = detalhe(cli, pid)
+    assert d["processo"]["estado"] == esperado, d["eventos"][-1]
+    if esperado == "FALHA":
+        assert "já foi pedido" in d["eventos"][-1]["mensagem"]

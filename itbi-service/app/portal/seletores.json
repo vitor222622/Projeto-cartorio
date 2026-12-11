@@ -686,5 +686,13 @@
    }
   ]
  },
- "rural_pesq._obs": "Protocolo › Pesquisa de Processos (conferido 11/12/2026, página pública): mostra 'Situação do processo: Concluído' e a tabela 'Ocorrências do processo' (DevExtreme). A guia vem numa ocorrência com descrição tipo 'Guia anexa' e um clipe (i.fa-paperclip) na coluna Documento; o clique no clipe ainda não foi visto."
+ "rural_pesq._obs": "Protocolo › Pesquisa de Processos (conferido 11/12/2026, página pública): mostra 'Situação do processo: Concluído' e a tabela 'Ocorrências do processo' (DevExtreme). A guia vem numa ocorrência com descrição tipo 'Guia anexa' e um clipe (i.fa-paperclip) na coluna Documento; o clique no clipe ainda não foi visto.",
+ "guia.inscricao": {
+  "status": "conferido",
+  "tentativas": [
+   {
+    "css": "#numeroInscricao"
+   }
+  ]
+ }
 }

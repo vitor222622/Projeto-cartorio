@@ -10,6 +10,7 @@ Princípios:
 import json
 import logging
 import re
+from datetime import date
 import time
 from pathlib import Path
 
@@ -456,6 +457,55 @@ class ExecutorPortal:
             res["guia_pdf"] = self._baixar_pdf(botao)
         return res
 
+    def checar_ja_pedido(self, inscricao, enviar):
+        """Antes de declarar: o ITBI deste imóvel já foi pedido (até à mão)? Pesquisa pela inscrição em ITBI Online › Pesquisa.
+        - declaração recente 'Aguardando análise' ou 'Deferido' → no envio real PARA (seria pedido em dobro); no teste só avisa;
+        - só declarações 'Indeferido' → avisa e segue (pedir de novo depois de indeferido é normal)."""
+        insc = so_digitos(inscricao)
+        if not insc:
+            return
+        self.etapa("duplicada", f"Conferindo se o ITBI da inscrição {insc} já foi pedido no portal")
+        self.page.goto(_url(self.S["rotas"]["pesquisa_itbi"]), wait_until="domcontentloaded", timeout=self.t)
+        self.preencher("guia.inscricao", insc)
+        self.achar("guia.pesquisar").click()
+        limite = time.time() + self.t / 1000
+        linhas = []
+        while time.time() < limite:
+            self.page.wait_for_timeout(500)
+            if norm("Nenhuma declaração encontrada") in norm(self.texto_tela()):
+                return
+            if self.page.locator(".dx-data-row").count():
+                self.page.wait_for_timeout(500)
+                cab = [c.strip() for c in self.page.locator(".dx-header-row td").all_inner_texts()]
+                for r in self.page.locator(".dx-data-row").all():
+                    cel = [c.strip() for c in r.locator("td").all_inner_texts()]
+                    linhas.append({c: cel[i] for i, c in enumerate(cab) if c and i < len(cel)})
+                break
+        if not linhas:
+            return
+        hoje = date.today()
+        recentes = []
+        for l in linhas:
+            m = re.match(r"(\d{4})(\d{2})(\d{2})", so_digitos(l.get("Protocolo DTI")))
+            try:
+                d = date(int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else None
+            except ValueError:
+                d = None
+            if d and (hoje - d).days <= cfg.DUPLICADA_DIAS:
+                recentes.append((l.get("Protocolo DTI"), (l.get("Situação") or "").strip(), d.strftime("%d/%m/%Y")))
+        if not recentes:
+            return
+        self.foto("ja_pedido")
+        ativos = [r for r in recentes if norm(r[1]) != norm("Indeferido")]
+        lista = "; ".join(f"{p} ({s or '?'}, {d})" for p, s, d in recentes)
+        if ativos and enviar:
+            raise DivergenciaPortal(f"O ITBI desta inscrição já foi pedido: {lista}. Não enviei para não pedir em dobro. "
+                                    "Se for o mesmo pedido, use 'Já enviei à mão: informar protocolo'.")
+        if ativos:
+            self.etapa("aviso_duplicada", f"ATENÇÃO: já existe declaração para esta inscrição: {lista}. No envio de verdade o robô vai PARAR.")
+        else:
+            self.etapa("aviso_duplicada", f"Aviso: esta inscrição já teve declaração INDEFERIDA: {lista}. Pode pedir de novo.")
+
     def consultar_processo_rural(self, processo, documentos):
         """Protocolo › Pesquisa de Processos (não precisa de login). processo = '50370/2026'.
         documentos = CNPJ do cartório e, se não achar, o CPF da tabeliã."""
@@ -606,6 +656,8 @@ class ExecutorPortal:
             return self.executar_rural(anexos, enviar=enviar, ja_logado=ja_logado)
         if not ja_logado:
             self.login(cfg.PORTAL_USUARIO, cfg.PORTAL_SENHA)
+        if cfg.DUPLICADA_DIAS:
+            self.checar_ja_pedido(decl["imovel"].get("inscricao"), enviar)
         self.abrir_declaracao()
         portal_imovel = self.pesquisar_imovel(decl["imovel"], vendedores_esperados)
         parcial = float(str(decl.get("fracao_transmitida") or 100)) < 100

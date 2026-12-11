@@ -151,7 +151,11 @@ function pesquisa() {
   app.innerHTML = `<h3>Pesquisa declaração de transação imobiliária</h3><label for="model">Protocolo da declaração</label><input id="protocoloDeclaracao">
     <label for="model">Inscrição municipal</label><input id="numeroInscricao"><button class="btn">Limpar</button> <button class="btn" id="pesq">Pesquisar</button><div id="grade"></div>`;
   $('#pesq').onclick = () => setTimeout(() => {
-    const proto = $('#protocoloDeclaracao').value.replace(/\D/g, ''), sit = Q.get('guia') || 'deferido';
+    let proto = $('#protocoloDeclaracao').value.replace(/\D/g, ''), sit = Q.get('guia') || 'deferido';
+    if (!proto) {   // pesquisa só pela inscrição: ?ja_pedido=aguardando|indeferido
+      if (!Q.get('ja_pedido')) { $('#grade').innerHTML = '<div class="alert">Nenhuma declaração encontrada.</div>'; return; }
+      const d = new Date(); proto = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '093000'; sit = Q.get('ja_pedido');
+    }
     if (proto === '99999999') { $('#grade').innerHTML = '<div class="alert">Nenhuma declaração encontrada.</div>'; return; }
     const situ = { deferido: 'Deferido', indeferido: 'Indeferido', aguardando: 'Aguardando análise' }[sit];
     const just = sit === 'indeferido' ? 'Favor solicitar no cadastro 81240 que já consta como ativo.' : '';
