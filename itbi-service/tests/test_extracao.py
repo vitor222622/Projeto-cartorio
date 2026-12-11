@@ -126,3 +126,19 @@ def test_dois_compradores_sem_proporcao_vira_50_50():
     c = p["declaracoes"][0]["compradores"]
     assert [x["percentual"] for x in c] == ["50", "50"] and [x["principal"] for x in c] == [True, False]
     assert "1.315" in p["_evidencias"]["declaracoes.0.compradores.0.percentual"]["obs"]
+
+
+def test_cep_pela_rua(monkeypatch):
+    from app.extracao import cep
+    class R:
+        ok = True
+        def __init__(self, d): self.d = d
+        def json(self): return self.d
+    um = [{"cep": "85903-430", "logradouro": "Rua Carlos Drummond de Andrade", "bairro": "Jardim Coopagro"}]
+    monkeypatch.setattr(cep.requests, "get", lambda url, timeout: R(um))
+    assert cep.buscar_cep("PR", "Toledo", "Rua Carlos Drummond de Andrade")[0] == "85903-430"
+    dois = um + [{"cep": "85903-431", "logradouro": "Rua Carlos Drummond de Andrade", "bairro": "Jardim Gisela"}]
+    monkeypatch.setattr(cep.requests, "get", lambda url, timeout: R(dois))
+    assert cep.buscar_cep("PR", "Toledo", "Rua Carlos Drummond de Andrade", "Jardim Gisela")[0] == "85903-431"
+    assert cep.buscar_cep("PR", "Toledo", "Rua Carlos Drummond de Andrade")[0] == ""        # duvida: não chuta
+    assert cep.buscar_cep("PR", "Toledo", "Localidade de Novo Sobradinho")[0] == ""

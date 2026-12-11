@@ -310,7 +310,7 @@
         const det = h('details', { class: 'itbi-end' }, h('summary', { text: 'Endereço do comprador ' + (cheio ? '✓' : '(incompleto)') + ' — usado só se ele não tiver cadastro na prefeitura' }),
           h('div', { class: 'grade' },
             campo('Logradouro', inp(en, 'logradouro')), campo('Número', inp(en, 'numero')), campo('Complemento', inp(en, 'complemento')),
-            campo('Bairro', inp(en, 'bairro')), campo('CEP', inp(en, 'cep', { inputmode: 'numeric', placeholder: '00000-000' })),
+            campo('Bairro', inp(en, 'bairro')), h('div', {}, campo('CEP', inp(en, 'cep', { inputmode: 'numeric', placeholder: '00000-000' })), en.obs_cep ? h('small', { class: 'itbi-ev baixa', text: en.obs_cep }) : null),
             campo('Cidade', inp(en, 'cidade')), campo('UF', inp(en, 'uf', { maxlength: '2', placeholder: 'PR' })),
             campo('E-mail (vazio = e-mail do cartório)', inp(en, 'email')), campo('Telefone', inp(en, 'telefone'))));
         return [tr, h('tr', { class: 'itbi-end-linha' }, h('td', { colspan: '5' }, det))];

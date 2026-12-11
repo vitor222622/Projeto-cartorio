@@ -48,6 +48,11 @@ def resolver_percentuais(compradores, fracao):
 
 def _comprador(c):
     e = {k: v for k, v in (c.get("endereco") or {}).items() if not k.startswith("_")}
+    if e and not e.get("cep"):
+        from .cep import buscar_cep
+        e["cep"], obs = buscar_cep(e.get("uf"), e.get("cidade"), e.get("logradouro"), e.get("bairro"), e.get("numero"))
+        if obs:
+            e["obs_cep"] = obs
     return {"nome": c.get("nome", ""), "documento": c.get("documento", ""), "tipo": c.get("tipo", ""),
             "percentual": c.get("percentual") or "", "principal": False, "endereco": e}
 
