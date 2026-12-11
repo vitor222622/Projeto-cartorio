@@ -975,7 +975,7 @@
     const cols = COLUNAS.map(c => { const i = h('input', { type: 'checkbox', disabled: c.key === 'ficha' ? '' : null, onchange: e => { PREFS.ocultas = e.target.checked ? PREFS.ocultas.filter(k => k !== c.key) : PREFS.ocultas.concat(c.key); salvarPrefs(); mudouColunas(); } }); i.checked = c.key === 'ficha' || !PREFS.ocultas.includes(c.key); return h('label', { class: 'lab-chave' }, i, h('span', { text: c.label })); });
     const poucas = ['funrejus', 'video', 'debitos', 'itbi', 'registro'].filter(k => COL[k]);
     p.replaceChildren(
-      h('div', { class: 'lab-topo' }, h('b', { text: 'Testes de visual' }), h('button', { class: 'btn small', type: 'button', text: 'Fechar', onclick: () => { p.classList.add('hidden'); $('btnLab').setAttribute('aria-expanded', 'false'); } })),
+      h('div', { class: 'lab-topo' }, h('b', { text: 'Aparência da planilha' }), h('button', { class: 'btn small', type: 'button', text: 'Fechar', onclick: () => { p.classList.add('hidden'); $('btnLab').setAttribute('aria-expanded', 'false'); } })),
       h('p', { class: 'dica', text: 'Mude e veja a tela ao fundo. Fica salvo neste aparelho.' }),
       grupo('Aparência',
         escolha('Altura das linhas', [['normal', 'Confortável'], ['compacta', 'Compacta']], () => PREFS.densidade, v => { PREFS.densidade = v; }),

@@ -59,7 +59,20 @@
   // ───────────────────────── janela base ─────────────────────────
   let painel = null, timer = 0, CFG = null;
   function fechar() { clearTimeout(timer); if (painel) painel.remove(); painel = null; }
+  // v2.12: página inteira (sem janela flutuante). O inicio.js chama montar() quando a pessoa vai para #itbi ou #outros.
+  function montar(alvo, tela, filtroFicha) {
+    clearTimeout(timer);
+    const corpo = h('div', { class: 'itbi-corpo' });
+    const sub = h('div', { class: 'sub' });
+    painel = h('div', { class: 'itbi itbi-pagina' },
+      h('div', { class: 'itbi-pagina-cab' }, h('p', { class: 'eyebrow', text: 'Prefeitura de Toledo · Portal do Contribuinte' }),
+        h('h2', { text: tela === 'outros' ? 'ITBI de outros escreventes' : 'ITBI automático' }), sub), corpo);
+    painel.corpo = corpo; painel.sub = sub;
+    alvo.replaceChildren(painel);
+    carregarConfig().then(() => tela === 'outros' ? telaOutros() : telaLista(filtroFicha || '')).catch(() => {});
+  }
   function abrirPainel(filtroFicha, tela) {
+    if (window.NAV && document.getElementById('paginaItbi')) { window.NAV.ir(tela === 'outros' ? 'outros' : 'itbi', filtroFicha || ''); return; }
     if (painel) fechar();
     const corpo = h('div', { class: 'modal-b itbi-corpo' });
     const sub = h('div', { class: 'sub' });
@@ -132,11 +145,11 @@
   async function telaOutros() {
     clearTimeout(timer);
     const lista = h('div', { class: 'itbi-lista' }, h('p', { class: 'estado-carregando', text: 'Carregando…' }));
-    const filtro = h('select', { 'aria-label': 'Escrevente' }, h('option', { value: '', text: 'Todos os escreventes' }),
+    const filtro = h('select', { 'aria-label': 'Escrevente', style: 'min-width:190px' }, h('option', { value: '', text: 'Todos os escreventes' }),
       ...ESCREVENTES.filter(n => n !== 'Alessandra').map(n => h('option', { value: n, text: n })));
     const novo = podeEscrever() ? h('button', { class: 'btn primary', type: 'button', text: '＋ Novo ITBI', onclick: () => { escreventePadrao = filtro.value || ''; telaNovo(''); } }) : null;
     painel.corpo.replaceChildren(
-      h('div', { class: 'itbi-barra' }, h('button', { class: 'btn small', type: 'button', text: '← Todos os processos', onclick: () => telaLista('') }), filtro,
+      h('div', { class: 'itbi-barra' }, h('button', { class: 'btn small', type: 'button', text: '← Todos os processos', onclick: () => { escreventePadrao = ''; if (window.NAV && document.getElementById('paginaItbi')) window.NAV.ir('itbi', ''); else telaLista(''); } }), filtro,
         h('button', { class: 'btn', type: 'button', text: 'Atualizar', onclick: () => ler() }), h('span', { class: 'grow' }), novo),
       h('p', { class: 'dica', text: 'ITBI do Rafael e da Daniela: o protocolo e a guia ficam guardados aqui (não vão para a planilha da Alessandra).' }), lista);
     filtro.addEventListener('change', ler);
@@ -425,7 +438,7 @@
       const m = /^Ficha\s+(\d+)/.exec(t.textContent.trim()); if (!m) return;
       t.dataset.itbi = '1';
       const sub = t.parentNode.querySelector('.sub') || t.parentNode;
-      sub.append(h('button', { class: 'btn small', type: 'button', text: 'ITBI automático', title: 'Processos de ITBI desta ficha', onclick: () => { escreventePadrao = 'Alessandra'; abrirPainel(m[1]); } }));
+      sub.append(h('button', { class: 'btn small', type: 'button', text: 'ITBI automático', title: 'Processos de ITBI desta ficha', onclick: () => { escreventePadrao = 'Alessandra'; const x = document.querySelector('#modalRoot .modal-x'); if (x) x.click(); abrirPainel(m[1]); } }));
       // guia de pagamento que o robô baixou: abre direto daqui
       api('/processos?ficha=' + encodeURIComponent(m[1]) + '&escrevente=Alessandra').then(r => {
         const comGuia = r.processos.find(p => p.guia);
@@ -448,5 +461,5 @@
     setTimeout(anotar, 8000); setInterval(anotar, 10 * 60000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', instalar); else instalar();
-  window.ITBI = { abrir: abrirPainel, outros: () => { escreventePadrao = ''; abrirPainel('', 'outros'); } };   // tela inicial e testes
+  window.ITBI = { abrir: abrirPainel, montar, parar: () => clearTimeout(timer), outros: () => { escreventePadrao = ''; abrirPainel('', 'outros'); } };   // páginas e testes
 })();
