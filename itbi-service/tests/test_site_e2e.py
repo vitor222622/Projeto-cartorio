@@ -70,12 +70,10 @@ def test_tela_completa_teste_no_portal(servidor):
         pg.set_input_files("#itbiMat", "tests/fixtures/matricula_45678.pdf")
         pg.get_by_role("button", name="Enviar e ler os documentos").click()
         expect(pg.get_by_text("Conferência dos dados lidos")).to_be_visible(timeout=30000)
-        expect(pg.locator(".itbi-val li.v-erro").first).to_be_visible()          # alíquota/principal ainda pendentes
         conf = pg.locator(".itbi-conf")
         conf.locator("input[type=radio]").first.check()
         assert conf.locator("select").nth(2).input_value() == "Normal"     # sugerido (escritura sem financiamento)
         conf.get_by_placeholder("Ex: Lavrado/Cartório").fill("Lavrado/Cartório")
-        conf.get_by_text("Confirmo que os anexos exigidos").click()
         pg.screenshot(path="/tmp/itbi_conferencia.png", full_page=True)
         pg.get_by_role("button", name="Concluir conferência").click()
         expect(pg.get_by_text(re.compile("Conferido por ana"))).to_be_visible(timeout=10000)

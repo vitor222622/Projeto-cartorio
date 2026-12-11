@@ -66,8 +66,8 @@ def test_aliquota_nunca_inventada_e_data_futura():
 
 def test_anexos_exigidos_pelo_portal():
     d = base()
-    d["anexos"]["confirmo_exigencias"] = False
-    assert "anexos.confirmo_exigencias" in erros(d)
+    d["anexos"]["confirmo_exigencias"] = False      # comprovante/RG/CPF não são exigidos (cartório, 11/12/2026)
+    assert "anexos.confirmo_exigencias" not in erros(d)
     assert erros(d, DOCS + [{"tipo": "anexo"}]) == []
     assert "anexos" in erros(base(), [{"tipo": "escritura"}])
 
@@ -94,7 +94,7 @@ def test_divergencia_inscricao_e_vendedor():
     ext = {"escritura": {"x": 1}, "matricula": {"inscricao": {"valor": "753683"}, "numero": {"valor": "45.678"},
                                                 "proprietarios": [{"nome": "OUTRA PESSOA", "documento": "111.444.777-35"}]}}
     e = erros(base(), ext=ext)
-    assert "declaracoes.0.imovel.inscricao" in e and "vendedores" in e
+    assert "declaracoes.0.imovel.inscricao" in e and "vendedores" not in e   # vendedor fora da matrícula = só aviso
     d = base()
     d["divergencias_conferidas"] = True
     assert erros(d, ext=ext) == []

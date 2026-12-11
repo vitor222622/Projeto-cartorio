@@ -286,7 +286,6 @@
       h('fieldset', { class: 'grupo' }, h('h3', { text: 'Vendedores (conferidos com a matrícula)' }), vend,
         (dados.proprietarios_matricula || []).length ? h('p', { class: 'dica', text: 'Proprietários na matrícula: ' + dados.proprietarios_matricula.join('; ') }) : null),
       h('fieldset', { class: 'grupo' }, h('h3', { text: 'Confirmações' }),
-        chk(dados.anexos = dados.anexos || {}, 'confirmo_exigencias', 'Confirmo que os anexos exigidos pelo portal estão aqui (ou que comprovante de endereço, RG e CPF do comprador não são exigidos neste caso).'),
         chk(dados, 'divergencias_conferidas', 'Conferi as diferenças entre escritura e matrícula apontadas abaixo (se houver).'),
         dados.tipo_operacao === 'permuta' ? chk(dados, 'permuta_confirmada', 'Confirmei com a prefeitura o procedimento da permuta (imóveis, partes, valores e ordem das duas declarações).') : null),
       val.itens.length ? h('div', {}, h('h4', { class: 'itbi-sub', text: val.ok ? 'Avisos' : 'Pendências (' + val.erros + ')' }), listaVal) : h('p', { class: 'dica', text: 'Sem pendências.' }),

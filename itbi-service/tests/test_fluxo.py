@@ -76,7 +76,7 @@ def test_fluxo_teste_e_envio_real(cli, ambiente, monkeypatch):
     for c in dados["declaracoes"][0]["compradores"]:
         c["principal"] = False
     r = cli.put(f"/processos/{pid}/revisao", json={"dados": dados, "concluir": True}, headers=EDITOR)
-    assert r.json["processo"]["estado"] == "AGUARDANDO_REVISAO" and r.json["processo"]["validacao"]["erros"] >= 2
+    assert r.json["processo"]["estado"] == "AGUARDANDO_REVISAO" and r.json["processo"]["validacao"]["erros"] >= 1
     r = conferir(cli, pid)
     assert r.json["processo"]["estado"] == "VALIDADO", r.json["processo"]["validacao"]
     # envio real antes do teste: bloqueado

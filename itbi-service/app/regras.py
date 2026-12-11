@@ -155,10 +155,7 @@ def validar(dados: dict, extraido: dict = None, docs: list = None, hoje: date = 
         if (x.get("tamanho") or 0) > MAX_ANEXO_MB * 1024 * 1024:
             r.erro("anexos", f"O arquivo {x.get('nome') or x.get('tipo')} tem mais de {MAX_ANEXO_MB} MB, o limite do portal. Envie uma versão menor.")
     anexos = dados.get("anexos") or {}
-    if "anexo" not in tipos and not anexos.get("confirmo_exigencias"):
-        r.erro("anexos.confirmo_exigencias", "O portal lista também: comprovante de endereço, RG e CPF do comprador. "
-                                             "Anexe esses documentos ou marque que confirmou que não são exigidos.")
-
+    # comprovante de endereço, RG e CPF: o cartório informou que NÃO são exigidos (11/12/2026) — vão só escritura e matrícula
     # divergências entre os documentos (leitura automática)
     _divergencias(r, dados, extraido, hoje)
     return r.json()
@@ -188,9 +185,9 @@ def _divergencias(r, dados, ext, hoje):
             for v in dados.get("vendedores") or []:
                 ok = any(so_digitos(p.get("documento")) == so_digitos(v.get("documento")) for p in props if p.get("documento")) \
                      or any(nomes_iguais(p.get("nome"), v.get("nome")) for p in props)
-                if not ok and not dados.get("divergencias_conferidas"):
-                    r.erro("vendedores", f"Vendedor {v.get('nome') or v.get('documento')} não aparece como proprietário na matrícula. "
-                                         "Confira (matrícula desatualizada? leitura errada?) e marque 'divergências conferidas'.")
+                if not ok and not dados.get("divergencias_conferidas"):   # comum: o imóvel ainda não passou para o nome de quem vende
+                    r.aviso("vendedores", f"Vendedor {v.get('nome') or v.get('documento')} não aparece como proprietário na matrícula "
+                                          "(pode ser que o imóvel ainda não tenha passado para o nome dele). Só confira.")
     dc = parse_data_br(_v(mat.get("data_certidao")))
     if dc and (hoje - dc).days > MATRICULA_VALIDADE_DIAS:
         r.aviso("anexos", f"A certidão da matrícula parece ser de {dc.strftime('%d/%m/%Y')} ({(hoje - dc).days} dias). O portal pede 'matrícula atualizada'.")
