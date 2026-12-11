@@ -172,7 +172,8 @@ def test_proprietario_diferente_no_portal(cli):
     pid = abrir(cli, "escritura_pj_7030.pdf", "matricula_45678.pdf")
     conferir(cli, pid, lambda d: (d["vendedores"].__setitem__(0, {"nome": "OUTRO DONO QUALQUER", "documento": ""}), d.update(divergencias_conferidas=True)))
     d = _executar_teste(cli, pid)
-    assert d["processo"]["estado"] == "FALHA" and "proprietários" in d["eventos"][-1]["mensagem"]
+    assert d["processo"]["estado"] == "AGUARDANDO_CONFIRMACAO"            # só aviso: o imóvel pode não ter passado para o vendedor
+    assert any("só aviso" in e["mensagem"] and "OUTRO DONO QUALQUER" in e["mensagem"] for e in d["eventos"])
 
 
 def test_queda_durante_confirmacao_vira_verificar_manual(cli, ambiente, monkeypatch, portal_url):

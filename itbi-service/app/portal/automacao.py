@@ -262,9 +262,9 @@ class ExecutorPortal:
         if not insc or so_digitos(insc.group(1)).lstrip("0") != so_digitos(imovel["inscricao"]).lstrip("0"):
             raise DivergenciaPortal(f"O portal mostrou outra inscrição ({insc.group(1) if insc else '?'}) para a pesquisa {imovel['inscricao']}.")
         faltando = [v for v in vendedores_esperados if v and not any(nomes_iguais(v, p) or norm(v) in norm(p) for p in proprietarios)]
-        if faltando:
-            raise DivergenciaPortal("Os proprietários no cadastro da prefeitura não batem com os vendedores: "
-                                    f"faltam {', '.join(faltando)}. No portal: {', '.join(proprietarios) or '(nenhum)'}.")
+        if faltando:   # comum: o imóvel ainda não passou para o nome de quem vende (ex.: COHAPAR). Só avisa e segue.
+            self.etapa("aviso_proprietario", "ATENÇÃO (só aviso): no cadastro da prefeitura o imóvel está em nome de "
+                       f"{', '.join(proprietarios) or '(ninguém)'}; não aparecem {', '.join(faltando)}. Confira no print 'imovel_encontrado'.")
         return {"inscricao": insc.group(1), "proprietarios": proprietarios}
 
     def adicionar_comprador(self, c, venda_parcial):
