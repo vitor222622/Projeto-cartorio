@@ -86,6 +86,12 @@
   const chipEstado = p => h('span', { class: 'chip ' + (COR[p.estado] || 'st-outro'), text: p.rotulo_estado || p.estado });
 
   // ───────────────────────── lista ─────────────────────────
+  async function excluirProcesso(p, depois) {      // só admin: apaga do robô (PDFs, prints e histórico); planilha e portal não mudam
+    const aviso = p.estado === 'ENVIADO' ? '\n\nATENÇÃO: este processo já foi ENVIADO à prefeitura. Excluir aqui NÃO cancela nada no portal.' : '';
+    if (!confirm('Excluir o processo da ficha ' + (p.ficha || '—') + '?\nOs PDFs, prints e o histórico dele serão apagados do robô.' + aviso)) return;
+    try { await api('/processos/' + p.id + '/excluir', { method: 'POST', body: {} }); toast('Processo excluído.'); depois(); } catch (e) { toast(e.message, true); }
+  }
+
   async function telaLista(ficha) {
     clearTimeout(timer);
     const busca = h('input', { type: 'search', placeholder: 'Filtrar por ficha…', value: ficha, inputmode: 'numeric', 'aria-label': 'Filtrar por ficha' });
@@ -97,10 +103,12 @@
       try {
         const r = await api('/processos' + (busca.value.trim() ? '?ficha=' + encodeURIComponent(busca.value.trim()) : ''));
         if (!r.processos.length) { lista.replaceChildren(h('p', { class: 'dica', text: busca.value ? 'Nenhum processo para esta ficha.' : 'Nenhum processo ainda. Clique em "Novo processo de ITBI".' })); return; }
-        lista.replaceChildren(h('table', { class: 'usr itbi-tab' }, h('thead', {}, h('tr', {}, ['Ficha', 'Situação', 'Tipo', 'Inscrição', 'Protocolo', 'Atualizado'].map(x => h('th', { text: x })))),
+        lista.replaceChildren(h('table', { class: 'usr itbi-tab' }, h('thead', {}, h('tr', {}, ['Ficha', 'Situação', 'Tipo', 'Inscrição', 'Protocolo', 'Atualizado'].concat(ehAdmin() ? [''] : []).map(x => h('th', { text: x })))),
           h('tbody', {}, r.processos.map(p => h('tr', { tabindex: '0', class: 'clicavel', onclick: () => telaProcesso(p.id), onkeydown: e => { if (e.key === 'Enter') telaProcesso(p.id); } },
             h('td', { text: p.ficha || '—' }), h('td', {}, chipEstado(p)), h('td', { text: p.tipo_operacao === 'permuta' ? 'Permuta' : p.tipo_operacao === 'compra_venda' ? 'Compra e venda' : '—' }),
-            h('td', { class: 'mono', text: (p.inscricoes || []).filter(Boolean).join(' / ') || '—' }), h('td', { class: 'mono', text: (p.protocolos || []).join(', ') }), h('td', { text: quando(p.atualizado_em) }))))));
+            h('td', { class: 'mono', text: (p.inscricoes || []).filter(Boolean).join(' / ') || '—' }), h('td', { class: 'mono', text: (p.protocolos || []).join(', ') }), h('td', { text: quando(p.atualizado_em) }),
+            ehAdmin() ? h('td', {}, h('button', { class: 'btn small danger', type: 'button', text: 'Excluir', title: 'Apagar este processo do robô (só administrador)',
+              onclick: e => { e.stopPropagation(); excluirProcesso(p, ler); } })) : null)))));
         if (r.processos.some(p => EM_ANDAMENTO.includes(p.estado))) timer = setTimeout(ler, ATUALIZAR_MS * 2);
       } catch (e) { lista.replaceChildren(aviso(e.message)); }
     }

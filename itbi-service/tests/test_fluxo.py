@@ -283,3 +283,13 @@ def test_imovel_rural_vai_por_abertura_de_processo(cli, ambiente, monkeypatch):
     r = cli.post(f"/processos/{pid2}/documentos", data={"arquivo": (open(F + "matricula_45678.pdf", "rb"), "guia.pdf"), "tipo": "guia"},
                  headers=EDITOR, content_type="multipart/form-data")
     assert r.status_code == 409
+
+
+def test_admin_exclui_processo(cli):
+    pid = abrir(cli)
+    assert cli.post(f"/processos/{pid}/excluir", json={}, headers=EDITOR).status_code == 403
+    r = cli.post(f"/processos/{pid}/excluir", json={}, headers=ADMIN)
+    assert r.status_code == 200 and r.json["ok"]
+    assert cli.get(f"/processos/{pid}", headers=ADMIN).status_code == 404
+    from app.config import cfg
+    assert not (cfg.DOCS_DIR / pid).exists()

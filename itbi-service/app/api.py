@@ -322,6 +322,21 @@ def criar_app():
             con.execute("UPDATE jobs SET status='cancelado' WHERE processo_id=? AND status='pendente'", (pid,))
             return jsonify(ok=True, processo=db.obter(con, pid))
 
+    @app.route("/processos/<pid>/excluir", methods=["POST", "OPTIONS"])
+    @logado({"admin"})
+    def excluir(pid):
+        """Admin apaga o processo do robô (PDFs, prints e histórico). Não mexe na planilha nem no portal."""
+        with db.transacao() as con:
+            p = processo_ou_404(con, pid)
+            if p["estado"] in (db.EXECUTANDO, db.PRONTO_PARA_EXECUTAR, db.EXTRAINDO):
+                raise Falha("estado", "O robô está trabalhando neste processo agora. Espere terminar para excluir.", 409)
+            for t in ("documentos", "eventos", "jobs"):
+                con.execute(f"DELETE FROM {t} WHERE processo_id=?", (pid,))
+            con.execute("DELETE FROM processos WHERE id=?", (pid,))
+        armazenamento.apagar_processo_arquivos(pid)
+        log.info("processo %s excluído por %s", pid, g.u["usuario"])
+        return jsonify(ok=True)
+
     @app.route("/processos/<pid>/resolver", methods=["POST", "OPTIONS"])
     @logado({"admin"})
     def resolver(pid):
