@@ -24,7 +24,7 @@ MAX_ANEXO_MB = 10                    # limite do portal por anexo
 # Significado do campo "% de compra" no portal. Padrão: % do IMÓVEL (soma = fração transmitida).
 # Mude para "transacao" (soma = 100) se a prefeitura confirmar que o campo é % da parte negociada.
 SIGNIFICADO_PERCENTUAL = "imovel"
-MATRICULA_VALIDADE_DIAS = 30     # só AVISO: confira a exigência vigente da prefeitura
+MATRICULA_VALIDADE_DIAS = 90     # só AVISO: o cartório considera atualizada até 90 dias
 
 
 def _dec(v):

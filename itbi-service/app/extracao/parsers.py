@@ -23,9 +23,11 @@ class Texto:
         partes, self.inicios = [], []
         pos = 0
         for p in paginas:
+            # junta palavras quebradas no fim da linha ("COM-\nPRADORES" -> "COMPRADORES")
+            texto = re.sub(r"([A-Za-zÀ-ÿ])-[ \t]*\n[ \t]*([A-Za-zÀ-ÿ])", r"\1\2", p["texto"])
             self.inicios.append((pos, p["numero"]))
-            partes.append(p["texto"] + "\n\n")
-            pos += len(p["texto"]) + 2
+            partes.append(texto + "\n\n")
+            pos += len(texto) + 2
         self.T = "".join(partes)          # original (com acentos)
         self.N = norm_fixo(self.T)        # maiúsculas sem acento, MESMO tamanho
         self.ocr = any(p.get("ocr") for p in paginas)
@@ -310,7 +312,7 @@ def _percentuais(tx: Texto, compradores, sec):
         compradores[0]["origem_percentual"] = {"confianca": 0.7, "trecho": "Único adquirente: recebe toda a fração transmitida."}
         faltam = []
     if faltam:
-        obs.append("Não achei o percentual de " + ", ".join(c["nome"] or c["documento"] for c in faltam) + ". Informe na conferência (não presumo divisão igual).")
+        obs.append("Não achei o percentual de " + ", ".join(c["nome"] or c["documento"] for c in faltam) + ". Sem proporção na escritura: dividido em partes iguais (Código Civil, art. 1.315). Confira na conferência.")
     return obs
 
 

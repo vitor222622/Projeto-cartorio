@@ -216,6 +216,16 @@ _PALAVRAS_NAO_NOME = {
 _SUFIXO_PJ = r"(?:LTDA\.?|S/?A\.?|EIRELI|ME|EPP|SOCIEDADE ANONIMA)"
 
 
+_ROTULOS_PARTE = ("COMPRADOR", "COMPRADORA", "COMPRADORES", "VENDEDOR", "VENDEDORA", "VENDEDORES", "OUTORGADOS",
+                  "OUTORGADAS", "OUTORGANTES", "ADQUIRENTE", "ADQUIRENTES", "TRANSMITENTE", "TRANSMITENTES")
+
+
+def _pedaco_de_rotulo(tok):
+    """'PRADORES' (resto de 'COM-PRADORES' quebrado na linha) não é nome."""
+    t = norm(tok).strip("-.,")
+    return len(t) >= 6 and any(r.endswith(t) and r != t for r in _ROTULOS_PARTE)
+
+
 def nome_antes(texto: str, pos: int, janela: int = 350):
     """Procura, de trás para frente a partir de pos, o último NOME EM MAIÚSCULAS (2+ palavras). Devolve (nome, inicio) ou (None, None)."""
     ini = max(0, pos - janela)
@@ -225,7 +235,8 @@ def nome_antes(texto: str, pos: int, janela: int = 350):
     for m in reversed(cands):
         nome = m.group(1).strip(" ,.-")
         toks = nome.split()
-        while toks and (norm(toks[0]) in _PALAVRAS_NAO_NOME or norm(toks[0]) in ("DA", "DE", "DO", "DAS", "DOS", "E", "&")):
+        while toks and (norm(toks[0]) in _PALAVRAS_NAO_NOME or norm(toks[0]) in ("DA", "DE", "DO", "DAS", "DOS", "E", "&")
+                        or _pedaco_de_rotulo(toks[0])):
             toks = toks[1:]   # tira rótulos grudados antes do nome ("OUTORGANTE VENDEDORA HBS ...")
         nome = " ".join(toks)
         palavras = [p for p in norm(nome).split() if p not in ("DA", "DE", "DO", "DAS", "DOS", "E", "&")]

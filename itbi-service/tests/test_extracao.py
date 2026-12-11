@@ -60,7 +60,7 @@ def test_casal_5050_texto():
     assert d["imovel"]["inscricao"] == "0030191"            # zeros à esquerda preservados
     assert [c["percentual"] for c in d["compradores"]] == ["50", "50"]
     assert len(p["vendedores"]) == 2
-    assert all(c["principal"] is False for c in d["compradores"])   # principal nunca é escolhido sozinho
+    assert [c["principal"] for c in d["compradores"]] == [True, False]   # regra do cartório: 1º da escritura é o principal
 
 
 def test_casal_5050_escaneado_ocr():
@@ -85,10 +85,10 @@ def test_venda_parcial():
     assert d["compradores"][0]["percentual"] == "50"
 
 
-def test_sem_percentual_nao_presume_divisao():
+def test_sem_percentual_divide_igual():
     e, m, info, p = proposta("escritura_sem_percentual.pdf")
-    assert [c["percentual"] for c in p["declaracoes"][0]["compradores"]] == ["", ""]
-    assert any("não presumo" in o for o in e["observacoes_leitura"])
+    assert [c["percentual"] for c in p["declaracoes"][0]["compradores"]] == ["50", "50"]   # art. 1.315 CC (regra do cartório)
+    assert any("1.315" in o for o in e["observacoes_leitura"])
 
 
 def test_permuta_duas_declaracoes():
@@ -115,3 +115,14 @@ def test_modelo_igual_ao_real_anuente_e_administradores():
     assert d["imovel"]["cadastro"] == "Imóvel urbano"     # "Zona Rural" no endereço do comprador não engana
     assert d["transacao"]["data"] == "05/11/2026" and d["transacao"]["valor"] == "80000.00"
     assert m["ocr"] and m["proprietarios"][0]["documento"] == e["vendedores"][0]["documento"]
+
+
+def test_dois_compradores_sem_proporcao_vira_50_50():
+    from app.extracao.extrator import montar_proposta
+    esc = {"tipo_operacao": "compra_venda", "fracao_transmitida": "100",
+           "compradores": [{"nome": "PEDRO PEREIRA VIDAL", "documento": "016.494.889-98"},
+                           {"nome": "MARIA GLORIA DA SILVA VIDAL", "documento": "042.566.529-14"}]}
+    p = montar_proposta(esc, {})
+    c = p["declaracoes"][0]["compradores"]
+    assert [x["percentual"] for x in c] == ["50", "50"] and [x["principal"] for x in c] == [True, False]
+    assert "1.315" in p["_evidencias"]["declaracoes.0.compradores.0.percentual"]["obs"]

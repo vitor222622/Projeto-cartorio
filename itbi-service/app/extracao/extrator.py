@@ -76,6 +76,8 @@ def montar_proposta(esc: dict, mat: dict) -> dict:
     aliq_padrao = "" if financiado else "Normal"
 
     def decl(rotulo, imovel, compradores, valor, fr):
+        if compradores:          # regra do cartório: o 1º comprador que aparece na escritura é o principal
+            compradores[0]["principal"] = True
         return {
             "rotulo": rotulo,
             "imovel": {"cadastro": imovel.get("cadastro") or "Imóvel urbano", "tipo_pesquisa": "Nº Inscrição",
@@ -109,7 +111,12 @@ def montar_proposta(esc: dict, mat: dict) -> dict:
         declaracoes = [d1, d2]
         vendedores = [{"nome": p.get("nome"), "documento": p.get("documento")} for p in p1 + p2]
     else:
-        comps = resolver_percentuais([dict(c) for c in esc.get("compradores") or []], fracao)
+        brutos = [dict(c) for c in esc.get("compradores") or []]
+        presumido = len(brutos) > 1 and all(not c.get("percentual") for c in brutos)
+        if presumido:   # escritura não diz a proporção: partes iguais (Código Civil, art. 1.315, parágrafo único)
+            for c in brutos:
+                c["percentual"] = "IGUAL"
+        comps = resolver_percentuais(brutos, fracao)
         declaracoes = [decl("Declaração", {"inscricao": insc, "matricula": _v(im.get("matricula")) or _v(mat.get("numero")),
                                            "endereco": _v(im.get("endereco")) or _v(mat.get("endereco")), "cadastro": _v(im.get("cadastro"))},
                             [_comprador(c) for c in comps], _v(esc.get("valor")), fracao)]
@@ -118,6 +125,11 @@ def montar_proposta(esc: dict, mat: dict) -> dict:
             ev[f"declaracoes.0.compradores.{i}"] = {"fonte": "escritura", "pagina": c.get("pagina"), "trecho": c.get("trecho"), "confianca": c.get("confianca")}
             if c.get("origem_percentual"):
                 ev[f"declaracoes.0.compradores.{i}.percentual"] = dict(c["origem_percentual"], fonte="escritura")
+            elif presumido:
+                ev[f"declaracoes.0.compradores.{i}.percentual"] = {
+                    "fonte": "regra", "confianca": 0.6,
+                    "obs": "A escritura não diz a proporção: dividido em partes iguais (Código Civil, art. 1.315, parágrafo único). "
+                           "Confira. Atenção: casados na separação de bens costumam precisar da fração escrita na escritura para o registro."}
         if not esc.get("compradores"):
             ev["declaracoes.0.compradores"] = {"confianca": 0, "obs": "Nenhum comprador identificado: adicione manualmente."}
     for i in range(len(declaracoes)):

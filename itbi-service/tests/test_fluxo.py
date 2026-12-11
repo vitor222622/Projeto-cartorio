@@ -70,8 +70,12 @@ def test_fluxo_teste_e_envio_real(cli, ambiente, monkeypatch):
     assert not bruto.startswith(b"%PDF")
     pdf = cli.get(f"/processos/{pid}/documentos/{d['documentos'][0]['id']}", headers=EDITOR)
     assert pdf.data.startswith(b"%PDF")
-    # conferência sem principal/alíquota → não conclui
-    r = cli.put(f"/processos/{pid}/revisao", json={"dados": d["processo"]["revisado"], "concluir": True}, headers=EDITOR)
+    # conferência sem principal → não conclui (o 1º comprador vem marcado; aqui desmarcamos para testar)
+    dados = d["processo"]["revisado"]
+    assert dados["declaracoes"][0]["compradores"][0]["principal"] is True
+    for c in dados["declaracoes"][0]["compradores"]:
+        c["principal"] = False
+    r = cli.put(f"/processos/{pid}/revisao", json={"dados": dados, "concluir": True}, headers=EDITOR)
     assert r.json["processo"]["estado"] == "AGUARDANDO_REVISAO" and r.json["processo"]["validacao"]["erros"] >= 2
     r = conferir(cli, pid)
     assert r.json["processo"]["estado"] == "VALIDADO", r.json["processo"]["validacao"]
